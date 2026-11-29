@@ -162,22 +162,14 @@ const THEMES = [
   {id: 'oro',   name: 'Academia Moderna', sw: ['#0C1322', '#E9C760', '#16203B']},
   {id: 'creative', name: 'Digital Creative', sw: ['#131029', '#FF8A73', '#271B52']},
   {id: 'rosa',  name: 'Rosa Dulce', sw: ['#F9D2DC', '#C63F58', '#DCEBF7']},
-  {id: 'naranja', name: 'Noche Naranja', sw: ['#0B0B0D', '#F5A11E', '#17171B'], premium: true},
-  {id: 'arcoiris', name: 'Arcoíris Pastel', sw: ['#79C9EE', '#FBF5DC', '#F6B71C'], premium: true},
-  {id: 'kawaii', name: 'Repostería Kawaii', sw: ['#08213B', '#C9A75A', '#8C1029'], premium: true},
-  {id: 'candy', name: 'Candy Comic', sw: ['#E11E24', '#F9A61A', '#141C4A'], premium: true}
+  {id: 'naranja', name: 'Noche Naranja', sw: ['#0B0B0D', '#F5A11E', '#17171B']},
+  {id: 'arcoiris', name: 'Arcoíris Pastel', sw: ['#79C9EE', '#FBF5DC', '#F6B71C']},
+  {id: 'kawaii', name: 'Repostería Kawaii', sw: ['#08213B', '#C9A75A', '#8C1029']},
+  {id: 'candy', name: 'Candy Comic', sw: ['#E11E24', '#F9A61A', '#141C4A']}
 ];
 const THEME_KEY = 'spe.theme';
 const LOCK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
-const themeUnlocked = t => {
-  if (!t.premium) return true;
-  const u = me();
-  if (u && u.rol === 'admin') return true; // el administrador prueba todos los diseños
-  // Diseños especiales: cualquiera de los planes de 7 días o más, sea del
-  // nivel que sea (el plan de 24 h no los incluye).
-  const per = u ? periodoDePlan(u.plan) : null;
-  return !!(u && ['semana', 'mes', 'anio'].includes(per) && accessState(u) === 'active');
-};
+const themeUnlocked = t => true; // Todos los diseños disponibles para todos los usuarios
 function setTheme(id, save = true) {
   const t = THEMES.find(x => x.id === id) || THEMES.find(x => x.id === 'light');
   if (t.auto) delete root.dataset.theme; else root.dataset.theme = t.id;
@@ -186,23 +178,18 @@ function setTheme(id, save = true) {
 }
 function ensureTheme() {
   const t = THEMES.find(x => x.id === (root.dataset.theme || 'auto'));
-  if (t && !themeUnlocked(t)) {
-    setTheme('light');
-    toast('Ese diseño es para planes de 7 días o más. Volvimos a Clásico.');
-    return false;
-  }
+  // Todos los temas están disponibles para todos los usuarios
   return true;
 }
 let themePop = null, themeBtn = null;
 function themePopHTML() {
   const cur = root.dataset.theme || 'auto';
   return '<div class="tp-title">Presentación</div>' + THEMES.map(t => {
-    const unlocked = themeUnlocked(t), on = cur === (t.auto ? 'auto' : t.id);
-    const sub = unlocked ? (t.note ? `<small>${t.note}</small>` : '') : '<small>Solo planes de 7 días o más</small>';
-    return `<button class="theme-opt${unlocked ? '' : ' locked'}" type="button" data-th="${t.id}" aria-current="${on}">
+    const on = cur === (t.auto ? 'auto' : t.id);
+    return `<button class="theme-opt" type="button" data-th="${t.id}" aria-current="${on}">
       <span class="sw">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>
-      <span class="th-name">${t.name}${sub}</span>
-      <span class="th-ic" aria-hidden="true">${on ? ICON.check : unlocked ? '' : LOCK_SVG}</span>
+      <span class="th-name">${t.name}</span>
+      <span class="th-ic" aria-hidden="true">${on ? ICON.check : ''}</span>
     </button>`;
   }).join('');
 }
@@ -219,7 +206,6 @@ function openThemePop(btn) {
       if (!b) return;
       const t = THEMES.find(x => x.id === b.dataset.th);
       if (!t) return;
-      if (!themeUnlocked(t)) return toast('Los diseños especiales son para planes de 7 días o más.');
       const from = themeBtn;
       setTheme(t.id);
       closeThemePop();

@@ -11,7 +11,10 @@ import os
 import secrets
 import time
 
-SECRETO = os.getenv("SECRET_KEY", "simulacros-pe-clave-desarrollo").encode()
+SECRETO = os.getenv("SECRET_KEY")
+if not SECRETO:
+    raise RuntimeError("SECRET_KEY no definida en variables de entorno")
+SECRETO = SECRETO.encode()
 ITERACIONES = 100_000
 DURACION_TOKEN_DIAS = 7
 

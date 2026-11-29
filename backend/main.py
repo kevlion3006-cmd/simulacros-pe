@@ -4,9 +4,11 @@ import secrets
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import defaultdict
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from time import time
 from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -54,6 +56,23 @@ GRUPOS_DDL = """
         fecha      timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 """
+
+# Rate limiting simple para login (por email, en memoria)
+_LOGIN_ATTEMPTS = defaultdict(list)
+_LOGIN_MAX_ATTEMPTS = 5
+_LOGIN_LOCKOUT_SECONDS = 300  # 5 minutos de bloqueo
+
+
+def _login_blocked(email: str) -> bool:
+    ahora = time()
+    intentos = _LOGIN_ATTEMPTS[email]
+    # Elimina intentos viejos
+    _LOGIN_ATTEMPTS[email] = [t for t in intentos if ahora - t < _LOGIN_LOCKOUT_SECONDS]
+    return len(_LOGIN_ATTEMPTS[email]) >= _LOGIN_MAX_ATTEMPTS
+
+
+def _login_fail(email: str) -> None:
+    _LOGIN_ATTEMPTS[email].append(time())
 
 
 def migracion_minima():
@@ -121,7 +140,7 @@ app = FastAPI(title="API de Simulacros PE", lifespan=arranque)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["https://simulacros-pe.onrender.com", "http://localhost:8000"],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -322,6 +341,9 @@ def registrar(datos: Registro):
 @app.post("/auth/login")
 def entrar(datos: Login):
     email = datos.email.strip().lower()
+    if _login_blocked(email):
+        return {"error": "Demasiados intentos fallidos. Intenta nuevamente en unos minutos."}
+
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
@@ -334,10 +356,12 @@ def entrar(datos: Login):
         if not fila:
             return {"error": "El correo no está registrado"}
         if not verificar_password(datos.password, fila[-1]):
+            _login_fail(email)
             return {"error": "La contraseña es incorrecta"}
         if fila[6] is False:
             return {"error": "La cuenta está desactivada"}
 
+        _LOGIN_ATTEMPTS[email] = []
         usuario = datos_usuario(fila[:-1])
         return {"token": crear_token(usuario["id"]), "usuario": usuario}
 
@@ -885,11 +909,7 @@ def obtener_preguntas(examen_id: int):
                 """, (pregunta[0],))
 
                 alternativas = cursor.fetchall()
-                # índice de la respuesta correcta (para puntuación del cliente)
-                correcta = next(
-                    (i for i, a in enumerate(alternativas) if a[2]),
-                    0,
-                )
+                # alternativas sin marcar la correcta (el servidor califica al finalizar)
 
                 resultado.append({
                     "id": pregunta[0],
@@ -905,7 +925,6 @@ def obtener_preguntas(examen_id: int):
                     "imagen": pregunta[10],
                     "sustento_imagen": pregunta[11],
                     "universidad": pregunta[12],
-                    "c": correcta,
                     "alternativas": [
                         {
                             "id": alternativa[0],
@@ -1152,7 +1171,7 @@ def crear_intento(
 # ============================================================
 
 @app.get("/intentos/{intento_id}/preguntas")
-def obtener_preguntas_intento(intento_id: int):
+def obtener_preguntas_intento(intento_id: int, usuario: dict = Depends(usuario_actual)):
 
     conexion = obtener_conexion()
 
@@ -1175,6 +1194,9 @@ def obtener_preguntas_intento(intento_id: int):
                 return {
                     "error": "El intento no existe"
                 }
+
+            if intento[1] != usuario["id"] and usuario["rol"] != "admin":
+                return {"error": "No tienes acceso a este intento"}
 
             if intento[3] is not None:
                 return {
@@ -1250,7 +1272,8 @@ def obtener_preguntas_intento(intento_id: int):
 @app.post("/intentos/{intento_id}/respuestas")
 def guardar_respuesta(
     intento_id: int,
-    datos: GuardarRespuesta
+    datos: GuardarRespuesta,
+    usuario: dict = Depends(usuario_actual)
 ):
 
     pregunta_id = datos.pregunta_id
@@ -1264,6 +1287,7 @@ def guardar_respuesta(
             cursor.execute("""
                 SELECT
                     id,
+                    usuario_id,
                     fecha_fin
                 FROM intentos
                 WHERE id = %s;
@@ -1276,7 +1300,10 @@ def guardar_respuesta(
                     "error": "El intento no existe"
                 }
 
-            if intento[1] is not None:
+            if intento[1] != usuario["id"] and usuario["rol"] != "admin":
+                return {"error": "No tienes acceso a este intento"}
+
+            if intento[2] is not None:
                 return {
                     "error": "El intento ya finalizó"
                 }
@@ -1348,7 +1375,7 @@ def guardar_respuesta(
 # ============================================================
 
 @app.post("/intentos/{intento_id}/finalizar")
-def finalizar_intento(intento_id: int):
+def finalizar_intento(intento_id: int, usuario: dict = Depends(usuario_actual)):
 
     conexion = obtener_conexion()
 
@@ -1370,6 +1397,9 @@ def finalizar_intento(intento_id: int):
                 return {
                     "error": "El intento no existe"
                 }
+
+            if intento[0] != usuario["id"] and usuario["rol"] != "admin":
+                return {"error": "No tienes acceso a este intento"}
 
             if intento[2] is not None:
                 return {
@@ -1504,7 +1534,7 @@ def finalizar_intento(intento_id: int):
 # ============================================================
 
 @app.get("/intentos/{intento_id}/resultado")
-def obtener_resultado(intento_id: int):
+def obtener_resultado(intento_id: int, usuario: dict = Depends(usuario_actual)):
 
     conexion = obtener_conexion()
 
@@ -1539,6 +1569,9 @@ def obtener_resultado(intento_id: int):
                     "error": "El intento no existe"
                 }
 
+            if resultado[1] != usuario["id"] and usuario["rol"] != "admin":
+                return {"error": "No tienes acceso a este intento"}
+
             return {
                 "intento_id": resultado[0],
                 "usuario_id": resultado[1],
@@ -1562,7 +1595,7 @@ def obtener_resultado(intento_id: int):
 # ============================================================
 
 @app.get("/intentos/{intento_id}/detalle")
-def obtener_detalle_intento(intento_id: int):
+def obtener_detalle_intento(intento_id: int, usuario: dict = Depends(usuario_actual)):
 
     conexion = obtener_conexion()
 
@@ -1572,6 +1605,7 @@ def obtener_detalle_intento(intento_id: int):
             cursor.execute("""
                 SELECT
                     id,
+                    usuario_id,
                     fecha_fin
                 FROM intentos
                 WHERE id = %s;
@@ -1584,7 +1618,10 @@ def obtener_detalle_intento(intento_id: int):
                     "error": "El intento no existe"
                 }
 
-            if intento[1] is None:
+            if intento[1] != usuario["id"] and usuario["rol"] != "admin":
+                return {"error": "No tienes acceso a este intento"}
+
+            if intento[2] is None:
                 return {
                     "error": "El intento todavía está activo"
                 }
@@ -1703,7 +1740,7 @@ def obtener_detalle_intento(intento_id: int):
 # ============================================================
 
 @app.get("/intentos/{intento_id}/analisis/areas")
-def analizar_por_areas(intento_id: int):
+def analizar_por_areas(intento_id: int, usuario: dict = Depends(usuario_actual)):
 
     conexion = obtener_conexion()
 
@@ -1711,7 +1748,7 @@ def analizar_por_areas(intento_id: int):
         with conexion.cursor() as cursor:
 
             cursor.execute("""
-                SELECT fecha_fin
+                SELECT usuario_id, fecha_fin
                 FROM intentos
                 WHERE id = %s;
             """, (intento_id,))
@@ -1723,7 +1760,10 @@ def analizar_por_areas(intento_id: int):
                     "error": "El intento no existe"
                 }
 
-            if intento[0] is None:
+            if intento[0] != usuario["id"] and usuario["rol"] != "admin":
+                return {"error": "No tienes acceso a este intento"}
+
+            if intento[1] is None:
                 return {
                     "error": "El intento todavía está activo"
                 }
@@ -1806,7 +1846,7 @@ def analizar_por_areas(intento_id: int):
 # ============================================================
 
 @app.get("/intentos/{intento_id}/analisis/cursos")
-def analizar_por_cursos(intento_id: int):
+def analizar_por_cursos(intento_id: int, usuario: dict = Depends(usuario_actual)):
 
     conexion = obtener_conexion()
 
@@ -1814,7 +1854,7 @@ def analizar_por_cursos(intento_id: int):
         with conexion.cursor() as cursor:
 
             cursor.execute("""
-                SELECT fecha_fin
+                SELECT usuario_id, fecha_fin
                 FROM intentos
                 WHERE id = %s;
             """, (intento_id,))
@@ -1826,7 +1866,10 @@ def analizar_por_cursos(intento_id: int):
                     "error": "El intento no existe"
                 }
 
-            if intento[0] is None:
+            if intento[0] != usuario["id"] and usuario["rol"] != "admin":
+                return {"error": "No tienes acceso a este intento"}
+
+            if intento[1] is None:
                 return {
                     "error": "El intento todavía está activo"
                 }
@@ -1909,7 +1952,7 @@ def analizar_por_cursos(intento_id: int):
 # ============================================================
 
 @app.get("/intentos/{intento_id}/analisis/temas")
-def analizar_por_temas(intento_id: int):
+def analizar_por_temas(intento_id: int, usuario: dict = Depends(usuario_actual)):
 
     conexion = obtener_conexion()
 
@@ -1917,7 +1960,7 @@ def analizar_por_temas(intento_id: int):
         with conexion.cursor() as cursor:
 
             cursor.execute("""
-                SELECT fecha_fin
+                SELECT usuario_id, fecha_fin
                 FROM intentos
                 WHERE id = %s;
             """, (intento_id,))
@@ -1929,7 +1972,10 @@ def analizar_por_temas(intento_id: int):
                     "error": "El intento no existe"
                 }
 
-            if intento[0] is None:
+            if intento[0] != usuario["id"] and usuario["rol"] != "admin":
+                return {"error": "No tienes acceso a este intento"}
+
+            if intento[1] is None:
                 return {
                     "error": "El intento todavía está activo"
                 }
