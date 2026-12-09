@@ -183,8 +183,8 @@ REPORTES = [
 ]
 
 AUDITORIA = [
-    (9, "Admin", "Aprobó un pago", "Lucía Ramos, plan Mes Básico, S/ 15.00"),
-    (2, "Admin", "Aprobó un pago", "Carlos Quispe, plan Día Completo, S/ 3.00"),
+    (9, "Admin", "Aprobó un pago", "Lucía Ramos, plan Mes Meta Fija, S/ 15.00"),
+    (2, "Admin", "Aprobó un pago", "Carlos Quispe, plan Día Acceso Total, S/ 3.00"),
     (3, "Admin", "Rechazó un pago", "Diego Flores, operación 00099881"),
 ]
 

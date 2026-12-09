@@ -301,16 +301,23 @@ function pintarPeriodos() {
 function pintarNiveles() {
   const per = periodoInfo(planPeriodo);
   $('#paso2Periodo').textContent = per.name;
-  $('#paso2Sub').textContent = `${textoDe(per.dias)}. Elige hasta qué nivel quieres practicar.`;
+  $('#paso2Sub').textContent = `${textoDe(per.dias)}. Elige cuántas universidades quieres practicar.`;
   $('#plansNiveles').innerHTML = NIVELES.map(niv => {
     const id = `${per.id}-${niv.id}`;
     const p = plan(id) || {price: 0, unit: '', text: '', per: '', save: '', best: false};
-    // Qué dificultades abre cada nivel: ✓ incluida, ✕ fuera del plan.
-    const filas = DIFS.map(([k, l]) => {
-      const on = niv.difs.includes(k);
-      return `<span class="nivel-dif${on ? '' : ' off'}">
-        <span class="nivel-ico" aria-hidden="true">${on ? '✓' : '✕'}</span><span class="nivel-txt">Nivel ${l.toLowerCase()}<span class="sr">${on ? ' (incluido)' : ' (no incluido)'}</span></span></span>`;
-    }).join('');
+    // Qué incluye cada nivel: las 3 dificultades y las 3 modalidades van
+    // siempre; lo que cambia es el catálogo de universidades (el resumen
+    // corto ya está arriba, aquí se explica cómo se elige).
+    const filas = [
+      'Los 3 niveles de dificultad',
+      niv.unis == null
+        ? 'Todo el catálogo, sin límite'
+        : niv.unis === 1
+          ? 'Eliges 1 universidad al pagar'
+          : `Eliges hasta ${niv.unis} universidades al pagar`,
+      'Todas las modalidades de examen',
+    ].map(txt => `<span class="nivel-dif">
+        <span class="nivel-ico" aria-hidden="true">✓</span><span class="nivel-txt">${esc(txt)}<span class="sr"> (incluido)</span></span></span>`).join('');
     return `<article class="plan plan-nivel${p.best ? ' best' : ''}">
       ${p.best ? '<span class="plan-badge">Más elegido</span>' : ''}
       <span class="plan-name">${niv.name}</span>
@@ -342,7 +349,8 @@ function syncPlanCta() {
   const p = plan(planSel) || {};
   $('#plansHint').textContent = planPaso === 1
     ? 'Paso 1 de 2. Elige un periodo y después el nivel de acceso.'
-    : (p.text || '') + ' · ' + (p.per || '') + ' · las 3 modalidades de examen incluidas';
+    : [p.text, p.per, accesoDePlan(planSel), 'las 3 modalidades de examen']
+        .filter(Boolean).join(' · ');
 }
 
 function showPlans(periodo) {
@@ -369,6 +377,7 @@ $('#plansNiveles').addEventListener('click', e => {
   if (!b) return;
   planNivel = b.dataset.elegirNivel; sincronizarPlan();
   planElegido = true;
+  payUnis = [];                 // cada nivel pide sus propias universidades
   track('plan_selected', {plan: planSel});
   if (me()) showPay(); else showAuth('register');
 });
@@ -404,6 +413,62 @@ $('#proofFile').addEventListener('change', async () => {
 });
 $('#proofRemove').onclick = () => { proof = null; renderProof(); };
 
+/* ---- Universidades del plan (Meta Fija y Multiversidad) ----
+   Meta Fija incluye 1 sola universidad y Multiversidad hasta 3; se eligen
+   aquí mismo, junto al pago, y viajan al servidor en unis_elegidas. El
+   servidor vuelve a validar el tope contra el plan que se está comprando. */
+let payUnis = [];
+
+const limiteUnisDePlan = id => {
+  const niv = NIVELES.find(n => n.id === nivelDePlan(id));
+  return niv ? niv.unis : null;          // null = sin tope (Acceso Total)
+};
+
+/* Catálogo para las píldoras: el del servidor si está cargado (Admin ya lo
+   trajo), si no el de los exámenes y las preguntas, que es el mismo origen
+   de las píldoras del banco. */
+function catalogoUnis() {
+  const cat = (DB.unis || []).filter(u => u && u.activo !== false && (u.codigo || u.nombre));
+  if (cat.length) {
+    return cat.map(u => ({ cod: String(u.codigo || u.nombre).trim().toUpperCase(), nombre: u.nombre || u.codigo }));
+  }
+  return uniTags().map(c => ({ cod: c, nombre: c }));
+}
+
+function pintarUnisPago() {
+  const limite = limiteUnisDePlan(planSel);
+  const campo = $('#payUnis');
+  if (!limite) { campo.hidden = true; payUnis = []; return; }
+  const cat = catalogoUnis();
+  const validas = new Set(cat.map(c => c.cod));
+  // Arranca con lo que ya tenía elegido (renovación), sin pasar del tope.
+  if (!payUnis.length && me() && me().unisElegidas) payUnis = [...me().unisElegidas];
+  payUnis = payUnis.filter(c => validas.has(c)).slice(0, limite);
+  campo.hidden = false;
+  $('#payUnisHint').textContent = limite === 1
+    ? 'Tu plan Meta Fija incluye 1 sola universidad: elige la tuya.'
+    : `Tu plan Multiversidad incluye hasta ${limite} universidades: elige las que quieras practicar.`;
+  $('#payUnisErr').textContent = '';
+  $('#payUnisList').innerHTML = cat.length
+    ? cat.map(c => `<button class="chip-btn" type="button" data-payuni="${esc(c.cod)}"
+        aria-pressed="${payUnis.includes(c.cod)}">${esc(c.nombre)}</button>`).join('')
+    : '<span class="hint">Aún no hay universidades cargadas. Escríbenos para agregar la tuya.</span>';
+}
+
+$('#payUnisList').addEventListener('click', e => {
+  const b = e.target.closest('[data-payuni]');
+  if (!b) return;
+  const cod = b.dataset.payuni;
+  const limite = limiteUnisDePlan(planSel) || 0;
+  if (payUnis.includes(cod)) payUnis = payUnis.filter(x => x !== cod);
+  else if (payUnis.length >= limite) {
+    $('#payUnisErr').textContent = `Tu plan permite elegir ${limite} ${limite === 1 ? 'universidad' : 'universidades'} como máximo.`;
+    return;
+  } else payUnis = [...payUnis, cod];
+  $('#payUnisErr').textContent = '';
+  pintarUnisPago();
+});
+
 function showPay() {
   const p = plan(planSel), amount = priceOf(planSel);
   $('#payPlan').textContent = p.name;
@@ -415,6 +480,7 @@ function showPay() {
   $('#yapeQr').innerHTML = YAPE.qr ? `<img src="${esc(YAPE.qr)}" alt="Código QR de Yape">` : 'Aquí va tu QR de Yape';
   $('#opInput').value = ''; $('#opErr').textContent = ''; $('#opInput').removeAttribute('aria-invalid');
   proof = null; renderProof(); $('#proofErr').textContent = '';
+  pintarUnisPago();
   $('#payForm').hidden = false; $('#payDone').hidden = true;
   setView('pay'); pushPath('/pago');
   // Pantalla de "estamos revisando tu pago": se queda escuchando al servidor.
@@ -428,7 +494,18 @@ $('#copyNum').onclick = async () => {
 
 $('#payConfirm').onclick = e => busy(e.currentTarget, async () => {
   const op = $('#opInput').value.trim();
+  const limite = limiteUnisDePlan(planSel);
   let msg = '';
+  // Primero las universidades del plan: si está mal, no tiene sentido
+  // revisar la operación de Yape.
+  if (limite && !payUnis.length) {
+    $('#payUnisErr').textContent = limite === 1
+      ? 'Elige la universidad que quieres practicar.'
+      : 'Elige al menos una universidad para tu plan.';
+    $('#payUnisErr').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
+  if (limite) $('#payUnisErr').textContent = '';
   if (!/^\d{6,10}$/.test(op)) msg = 'Escribe solo los números de la operación (entre 6 y 10 dígitos).';
   else if (DB.payments.some(p => p.op === op)) msg = 'Ese número de operación ya fue registrado. Revisa tu comprobante.';
   else if (DB.payments.filter(p => p.userId === meId && p.status === 'pending').length >= 5) msg = 'Ya tienes varios pagos en revisión. Espera a que los revisemos.';
@@ -437,10 +514,10 @@ $('#payConfirm').onclick = e => busy(e.currentTarget, async () => {
   if (msg) return;
   await sleep(350); // simula el envío al servidor
   const p = plan(planSel), amount = priceOf(planSel);
-  const pagoLocal = {id:uid(), userId:meId, plan:planSel, amount, op, ts:new Date(), status:'pending', coupon:coupon ? coupon.code : null, proof};
+  const pagoLocal = {id:uid(), userId:meId, plan:planSel, amount, op, ts:new Date(), status:'pending', coupon:coupon ? coupon.code : null, proof, unis: [...payUnis]};
   if (typeof API !== 'undefined' && API.online) {
     try {
-      const r = await apiPagar({plan: planSel, operacion: op, cupon: coupon ? coupon.code : null});
+      const r = await apiPagar({plan: planSel, operacion: op, cupon: coupon ? coupon.code : null, unis_elegidas: [...payUnis]});
       lastPayment = {...pagoLocal, id: String(r.pago.id)}; // id real del servidor
     } catch (e) {
       if (!e.red) { $('#opErr').textContent = e.message; $('#opInput').setAttribute('aria-invalid', 'true'); return; }
@@ -449,10 +526,13 @@ $('#payConfirm').onclick = e => busy(e.currentTarget, async () => {
   } else {
     lastPayment = pagoLocal;
   }
+  // Sin servidor la elección se guarda en la cuenta local al instante (el
+  // modo demo aprueba los pagos al momento).
+  if (me() && payUnis.length) me().unisElegidas = [...payUnis];
   DB.payments.unshift(lastPayment);
   track('payment_submitted', {plan: planSel, coupon: !!coupon});
   $('#doneText').textContent = `Estamos verificando tu operación. Activaremos tu plan ${p.name} apenas la confirmemos.`;
-  $('#doneList').innerHTML = `<div><span>Plan</span><b>${p.name}</b></div><div><span>Monto</span><b>${money(amount)}</b></div><div><span>N° de operación</span><b>${esc(op)}</b></div>${coupon ? `<div><span>Código</span><b>${esc(coupon.code)}</b></div>` : ''}`;
+  $('#doneList').innerHTML = `<div><span>Plan</span><b>${p.name}</b></div><div><span>Monto</span><b>${money(amount)}</b></div><div><span>N° de operación</span><b>${esc(op)}</b></div>${payUnis.length ? `<div><span>Universidades</span><b>${esc(payUnis.join(', '))}</b></div>` : ''}${coupon ? `<div><span>Código</span><b>${esc(coupon.code)}</b></div>` : ''}`;
   const eta = (DB.settings.eta || '').trim();
   $('#timeline').innerHTML = `
     <li class="done"><span class="tl-dot">${ICON.check}</span><div><b>Pago enviado</b><small>${fmtDT(new Date())}</small></div></li>

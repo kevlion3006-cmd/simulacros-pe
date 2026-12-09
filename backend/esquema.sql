@@ -343,7 +343,8 @@ CREATE TABLE public.pagos (
     estado character varying DEFAULT 'pending'::character varying NOT NULL,
     motivo text,
     fecha timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    revisado_at timestamp without time zone
+    revisado_at timestamp without time zone,
+    unis_elegidas character varying(500)
 );
 
 
@@ -609,7 +610,8 @@ CREATE TABLE public.usuarios (
     tema character varying DEFAULT 'auto'::character varying NOT NULL,
     universidad character varying,
     facultad character varying,
-    escuela character varying
+    escuela character varying,
+    unis_elegidas character varying(500)
 );
 
 

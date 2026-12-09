@@ -24,12 +24,15 @@ from ayudas import (
     dificultades_de_usuario,
     es_admin,
     generar_ref_code,
+    mensaje_sin_universidad,
     obtener_ajustes,
+    unis_permitidas_de_fila,
+    universidades_del_token,
     usuario_actual,
     utcnow,
 )
 from ayudas import MENSAJE_SIN_ACCESO, tiene_acceso
-from planes import TODAS_DIFICULTADES, planes_por_defecto, resolver_plan
+from planes import TODAS_DIFICULTADES, limite_unis_de_plan, planes_por_defecto, resolver_plan
 from auth import crear_hash_password, crear_token, leer_token, verificar_password
 from database import obtener_conexion
 from rutas_admin import admin_router
@@ -87,10 +90,21 @@ def migracion_minima():
                 "ALTER TABLE public.preguntas "
                 "ADD COLUMN IF NOT EXISTS universidad varchar(120);"
             )
+            # Universidades elegidas al pagar el plan (Meta Fija = 1,
+            # Multiversidad = 3). En pagos se guarda la elección tal cual se
+            # compró y al aprobarlo se copia al usuario.
+            cursor.execute(
+                "ALTER TABLE public.usuarios "
+                "ADD COLUMN IF NOT EXISTS unis_elegidas varchar(500);"
+            )
+            cursor.execute(
+                "ALTER TABLE public.pagos "
+                "ADD COLUMN IF NOT EXISTS unis_elegidas varchar(500);"
+            )
             cursor.execute(GRUPOS_DDL)
             migrada = migrar_planes(cursor)
         conexion.commit()
-        print("Migración: preguntas.universidad y grupos_examen verificadas.")
+        print("Migración: universidades de plan, preguntas.universidad y grupos_examen verificadas.")
         if migrada:
             print("Migración: ajustes.planes pasó a la matriz de 4 periodos x 3 niveles.")
     except Exception as error:
@@ -209,6 +223,9 @@ class CrearPago(BaseModel):
     operacion: str
     comprobante: Optional[str] = None
     cupon: Optional[str] = None
+    # Códigos de universidad elegidos al comprar (Meta Fija = 1,
+    # Multiversidad = hasta 3). El servidor vuelve a validar el límite.
+    unis_elegidas: Optional[list] = None
 
 
 class ValidarCupon(BaseModel):
@@ -624,7 +641,11 @@ def obtener_universidades():
 # ============================================================
 
 @app.get("/examenes")
-def obtener_examenes():
+def obtener_examenes(authorization: Optional[str] = Header(None)):
+
+    # El plan del estudiante recorta el catálogo a sus universidades.
+    # Sin sesión no se recorta nada (es la vitrina pública).
+    permitidas = universidades_del_token(authorization)
 
     conexion = obtener_conexion()
 
@@ -686,6 +707,8 @@ def obtener_examenes():
                     "pool_claves": fila[14] or [],
                 }
                 for fila in filas
+                # Exámenes de fuera de tu plan: no se listan
+                if not permitidas or not fila[3] or fila[3].upper() in permitidas
             ]
 
     finally:
@@ -863,12 +886,30 @@ def obtener_grupo(codigo: str, _: dict = Depends(usuario_actual)):
 # ============================================================
 
 @app.get("/preguntas/{examen_id}")
-def obtener_preguntas(examen_id: int):
+def obtener_preguntas(examen_id: int, authorization: Optional[str] = Header(None)):
 
     conexion = obtener_conexion()
 
     try:
         with conexion.cursor() as cursor:
+
+            # El plan decide qué universidades se pueden ver. Sin sesión no
+            # se recorta (el panel pide esto antes de entrar); el filtro de
+            # verdad está en POST /intentos, que sí exige sesión y plan.
+            permitidas = universidades_del_token(authorization)
+            if permitidas is not None:
+                cursor.execute("""
+                    SELECT upper(u.codigo)
+                    FROM examenes e
+                    JOIN universidades u ON u.id = e.universidad_id
+                    WHERE e.id = %s;
+                """, (examen_id,))
+                fila_uni = cursor.fetchone()
+                if fila_uni and fila_uni[0] and fila_uni[0] not in permitidas:
+                    raise HTTPException(
+                        status_code=403,
+                        detail=mensaje_sin_universidad(permitidas),
+                    )
 
             cursor.execute("""
                 SELECT
@@ -991,10 +1032,11 @@ def mapa_preguntas():
 # ============================================================
 
 def mensaje_sin_preguntas(permitidas, contexto: str) -> str:
-    """Aviso cuando el filtro de dificultad deja el sorteo vacío.
+    """Aviso cuando el filtro deja el sorteo vacío.
 
-    El mismo texto venga del modo que venga: así el estudiante entiende
-    que el tope es su nivel de plan y no un error de la plataforma.
+    Hoy los 3 niveles de plan abren las mismas 3 dificultades, así que
+    casi siempre es "no hay preguntas en ese contexto". Se mantiene la
+    comprobación por si un día vuelve a recortarse por dificultad.
     """
     if set(permitidas) == set(TODAS_DIFICULTADES):
         return f"No hay preguntas disponibles en {contexto}"
@@ -1002,7 +1044,25 @@ def mensaje_sin_preguntas(permitidas, contexto: str) -> str:
     lista = ", ".join(etiquetas[d] for d in permitidas if d in etiquetas)
     return (
         f"Tu plan actual solo incluye preguntas {lista} y en {contexto} no hay "
-        "ninguna disponible. Con el plan Completo practicas las 3 dificultades."
+        "ninguna disponible."
+    )
+
+
+def condicion_universidades(columna: str, permitidas) -> str:
+    """Filtro SQL que deja solo las preguntas de las universidades del plan.
+
+    `permitidas` es None cuando no hay límite (Acceso Total, admin o sin
+    elección guardada) y entonces se devuelve "true". La columna guarda
+    los códigos separados por pipe ("UNALM|UNT"), igual que en el
+    frontend. Quien no tiene universidad asignada no se descarta: no se
+    puede adivinar a cuál pertenece.
+    """
+    if permitidas is None:
+        return "true"
+    return (
+        f"({columna} IS NULL OR EXISTS ("
+        f"SELECT 1 FROM unnest(string_to_array({columna}, '|')) AS t(unival) "
+        f"WHERE upper(trim(t.unival)) = ANY(%s)))"
     )
 
 
@@ -1046,11 +1106,14 @@ def crear_intento(
             examen_id = datos.examen_id
             fecha = date.today()
 
-            # El nivel del plan decide qué dificultades entran en el sorteo:
-            # Básico solo fáciles, Intermedio fáciles e intermedias y Completo
-            # las 3. El administrador las ve todas. Es el servidor, no la
-            # pantalla, quien aplica el filtro.
+            # Los 3 niveles de plan abren las mismas 3 dificultades; lo que
+            # cambia es la universidad: Meta Fija deja 1, Multiversidad hasta 3
+            # y Acceso Total todas. Es el servidor, no la pantalla, quien
+            # aplica los dos filtros.
             permitidas = list(dificultades_de_usuario(fila))
+            permitidas_unis = unis_permitidas_de_fila(fila)
+            cond_uni_p = condicion_universidades("p.universidad", permitidas_unis)
+            cond_uni = condicion_universidades("universidad", permitidas_unis)
 
             if modo == "practica":
                 # Práctica: sorteo libre de preguntas por área o por curso
@@ -1062,14 +1125,19 @@ def crear_intento(
                     condicion, parametro = "p.area = %s", datos.area
                 else:
                     condicion, parametro = "p.curso = %s", datos.curso
+                argumentos = [parametro, permitidas]
+                if permitidas_unis is not None:
+                    argumentos.append(list(permitidas_unis))
+                argumentos.append(cantidad)
                 with conexion.cursor() as cursor2:
                     cursor2.execute(f"""
                         SELECT p.id FROM preguntas p
                         WHERE {condicion} AND p.activa = true
                           AND p.dificultad = ANY(%s)
+                          AND {cond_uni_p}
                         ORDER BY random()
                         LIMIT %s;
-                    """, (parametro, permitidas, cantidad))
+                    """, tuple(argumentos))
                     preguntas = cursor2.fetchall()
                 if not preguntas:
                     return {"error": mensaje_sin_preguntas(permitidas, "esa área o curso")}
@@ -1079,12 +1147,16 @@ def crear_intento(
                 if not datos.preguntas:
                     return {"error": "Indica las preguntas del intento"}
                 pedidas = [int(x) for x in datos.preguntas][:200]
+                argumentos = [pedidas, permitidas]
+                if permitidas_unis is not None:
+                    argumentos.append(list(permitidas_unis))
                 cursor.execute(
-                    """
+                    f"""
                     SELECT id FROM preguntas
-                    WHERE id = ANY(%s) AND activa = true AND dificultad = ANY(%s);
+                    WHERE id = ANY(%s) AND activa = true AND dificultad = ANY(%s)
+                      AND {cond_uni};
                     """,
-                    (pedidas, permitidas),
+                    tuple(argumentos),
                 )
                 validas = {f[0] for f in cursor.fetchall()}
                 elegidas = [i for i in pedidas if i in validas]
@@ -1098,9 +1170,10 @@ def crear_intento(
                     return {"error": "Indica el examen a rendir"}
 
                 cursor.execute("""
-                    SELECT id, activo, publicado
-                    FROM examenes
-                    WHERE id = %s;
+                    SELECT e.id, e.activo, e.publicado, upper(u.codigo)
+                    FROM examenes e
+                    JOIN universidades u ON u.id = e.universidad_id
+                    WHERE e.id = %s;
                 """, (examen_id,))
 
                 examen = cursor.fetchone()
@@ -1111,6 +1184,14 @@ def crear_intento(
                     return {"error": "El examen no está activo"}
                 if not examen[2]:
                     return {"error": "El examen no está publicado"}
+                # El examen pertenece a una universidad: si el plan no la
+                # incluye, no se rinde (Meta Fija solo da la suya).
+                if (
+                    permitidas_unis is not None
+                    and examen[3]
+                    and examen[3] not in permitidas_unis
+                ):
+                    return {"error": mensaje_sin_universidad(permitidas_unis)}
 
                 cursor.execute("""
                     SELECT ep.pregunta_id
@@ -2241,12 +2322,36 @@ def crear_pago(datos: CrearPago, usuario: dict = Depends(usuario_actual)):
     try:
         ajustes = obtener_ajustes(conexion)
         # Acepta los 12 ids de la matriz (mes-completo...) y también los
-        # antiguos (dia/semana/mes), que equivalen al nivel Completo.
+        # antiguos (dia/semana/mes), que equivalen al nivel Acceso Total.
         plan = resolver_plan(ajustes["planes"], datos.plan)
         if not plan:
             return {"error": "Plan no válido"}
 
         monto = plan["price"]
+
+        # Universidades que abre el plan comprado (Meta Fija = 1,
+        # Multiversidad = hasta 3, Acceso Total = todas). Se valida aquí,
+        # contra el plan real, y se guarda en el pago para copiarlo al
+        # usuario cuando el administrador lo apruebe.
+        limite = limite_unis_de_plan(plan["id"])
+        elegidas = []
+        for codigo in (datos.unis_elegidas or []):
+            codigo = str(codigo).strip().upper()
+            if codigo and codigo not in elegidas:
+                elegidas.append(codigo)
+        if limite:
+            if not elegidas:
+                return {"error": "Elige la universidad de tu plan"}
+            if len(elegidas) > limite:
+                return {
+                    "error": (
+                        f"Tu plan permite elegir {limite} "
+                        f"{'universidad' if limite == 1 else 'universidades'} "
+                        "como máximo"
+                    )
+                }
+        else:
+            elegidas = []           # Acceso Total no necesita elección
 
         if datos.cupon:
             with conexion.cursor() as cursor:
@@ -2264,9 +2369,22 @@ def crear_pago(datos: CrearPago, usuario: dict = Depends(usuario_actual)):
             monto = round(monto * (100 - cupon[0]) / 100, 2)
 
         with conexion.cursor() as cursor:
+            if elegidas:
+                cursor.execute(
+                    "SELECT upper(codigo) FROM universidades "
+                    "WHERE activa = true AND codigo IS NOT NULL;"
+                )
+                conocidas = {f[0] for f in cursor.fetchall()}
+                # Solo se exige estar en el catálogo si hay catálogo: una base
+                # recién creada no debería bloquear la compra.
+                if conocidas:
+                    invalidas = [c for c in elegidas if c not in conocidas]
+                    if invalidas:
+                        return {"error": "Elige universidades del catálogo"}
+
             cursor.execute("""
-                INSERT INTO pagos (usuario_id, plan, monto, operacion, comprobante, cupon)
-                VALUES (%s, %s, %s, %s, %s, %s)
+                INSERT INTO pagos (usuario_id, plan, monto, operacion, comprobante, cupon, unis_elegidas)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING id, fecha;
             """, (
                 usuario["id"],
@@ -2275,6 +2393,7 @@ def crear_pago(datos: CrearPago, usuario: dict = Depends(usuario_actual)):
                 datos.operacion.strip(),
                 datos.comprobante,
                 datos.cupon.strip().upper() if datos.cupon else None,
+                "|".join(elegidas) if elegidas else None,
             ))
             pago_id, fecha = cursor.fetchone()
             conexion.commit()
@@ -2296,7 +2415,8 @@ def mis_pagos(usuario: dict = Depends(usuario_actual)):
     try:
         with conexion.cursor() as cursor:
             cursor.execute("""
-                SELECT id, plan, monto, operacion, estado, motivo, fecha, revisado_at
+                SELECT id, plan, monto, operacion, estado, motivo, fecha, revisado_at,
+                       unis_elegidas
                 FROM pagos
                 WHERE usuario_id = %s
                 ORDER BY fecha DESC;
@@ -2305,6 +2425,8 @@ def mis_pagos(usuario: dict = Depends(usuario_actual)):
                 {
                     "id": f[0], "plan": f[1], "monto": f[2], "operacion": f[3],
                     "estado": f[4], "motivo": f[5], "fecha": f[6], "revisado_at": f[7],
+                    # Universidades elegidas al comprar (Meta Fija / Multiversidad)
+                    "unis_elegidas": f[8],
                 }
                 for f in cursor.fetchall()
             ]

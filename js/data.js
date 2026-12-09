@@ -13,12 +13,13 @@ const DIF_LVL = { facil: 1, intermedio: 2, dificil: 3 };
    MATRIZ DE PLANES: 4 PERIODOS x 3 NIVELES (12 planes)
    El id combina periodo y nivel, igual que en el backend (ej. 'mes-completo'),
    así una sola columna guarda las dos cosas y no hace falta migrar la BD.
-   Nivel -> qué dificultades puede practicar:
-     Básico     = fáciles
-     Intermedio = fáciles + intermedias
-     Completo   = las 3 dificultades
-   Los 4 periodos incluyen las mismas 3 modalidades (estándar, personalizado
-   y en grupo), así que solo cambian la duración y el precio.
+   Nivel -> cuántas universidades se pueden practicar:
+     Meta Fija     = 1 sola universidad a elección
+     Multiversidad = hasta 3 universidades
+     Acceso Total  = todas las universidades
+   Los 3 niveles abren las mismas 3 dificultades y las mismas 3 modalidades
+   (estándar, personalizado y en grupo); solo cambian la duración, el precio
+   y el catálogo de universidades.
    ===================================================================== */
 const PERIODOS = [
   { id: 'dia', name: 'Día', dias: 1, frase: 'Ideal para probar o repasar el día antes.' },
@@ -27,9 +28,9 @@ const PERIODOS = [
   { id: 'anio', name: 'Año', dias: 365, frase: 'Toda tu preparación al mejor precio.' }
 ];
 const NIVELES = [
-  { id: 'basico', name: 'Básico', difs: ['facil'], desc: 'Solo preguntas fáciles' },
-  { id: 'intermedio', name: 'Intermedio', difs: ['facil', 'intermedio'], desc: 'Fáciles e intermedias' },
-  { id: 'completo', name: 'Completo', difs: ['facil', 'intermedio', 'dificil'], desc: 'Los 3 niveles' }
+  { id: 'basico', name: 'Meta Fija', unis: 1, difs: ['facil', 'intermedio', 'dificil'], desc: '1 sola universidad a elección' },
+  { id: 'intermedio', name: 'Multiversidad', unis: 3, difs: ['facil', 'intermedio', 'dificil'], desc: 'Hasta 3 universidades' },
+  { id: 'completo', name: 'Acceso Total', unis: null, difs: ['facil', 'intermedio', 'dificil'], desc: 'Todas las universidades' }
 ];
 const PRECIOS = {
   dia: { basico: 1, intermedio: 2, completo: 3 },
@@ -37,8 +38,9 @@ const PRECIOS = {
   mes: { basico: 15, intermedio: 23, completo: 30 },
   anio: { basico: 100, intermedio: 120, completo: 150 }
 };
-// Planes anteriores a la matriz: equivalen al nivel Completo, que era lo único
-// que existía entonces. Sin esto, los pagos y accesos viejos se perderían.
+// Planes anteriores a la matriz: equivalen al nivel Acceso Total, que era lo
+// único que existía entonces. Sin esto, los pagos y accesos viejos se perderían.
+// (Los ids se mantienen como estaban: basico/intermedio/completo.)
 const PLAN_VIEJO = { dia: 'dia-completo', semana: 'semana-completo', mes: 'mes-completo' };
 
 const unidadDe = d => d === 1 ? '/día' : d === 7 ? '/sem' : d === 30 ? '/mes' : d === 365 ? '/año' : `/${d} días`;
@@ -101,6 +103,16 @@ const nivelDePlan = id => {
 // Dificultades que abre un plan. Sin plan (o id raro) no se recorta nada:
 // el que no tiene plan no llega a practicar de todos modos.
 const DIFS_PLAN = id => (NIVELES.find(n => n.id === nivelDePlan(id)) || NIVELES[2]).difs;
+// Universidades que abre un plan: 1 (Meta Fija), 3 (Multiversidad) o
+// null = sin límite (Acceso Total). Sin plan no se recorta: el catálogo
+// completo es la prueba gratis.
+const UNIS_PLAN = id => (NIVELES.find(n => n.id === nivelDePlan(id)) || NIVELES[2]).unis;
+// Texto para mostrar: "1 universidad", "hasta 3 universidades" o
+// "todas las universidades" (Acceso Total, unis = null).
+const accesoDePlan = id => {
+  const n = UNIS_PLAN(id);
+  return n == null ? 'todas las universidades' : n === 1 ? '1 universidad' : `hasta ${n} universidades`;
+};
 const planesDePeriodo = id => PLANS.filter(p => p.periodo === id);
 
 // Recalcula las etiquetas derivadas del plan (unidad, descripción y precio por día)

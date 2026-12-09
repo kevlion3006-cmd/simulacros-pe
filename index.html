@@ -116,7 +116,7 @@
   <section class="wrap home-sec" aria-labelledby="homeStepsTitle">
     <h2 id="homeStepsTitle">Cómo funciona</h2>
     <ol class="steps">
-      <li><b>Elige tu plan</b><span>Por un día, una semana, un mes o un año, con el nivel que necesites. Pagas con Yape.</span></li>
+      <li><b>Elige tu plan</b><span>Por un día, una semana, un mes o un año. En Meta Fija practicas 1 universidad, en Multiversidad hasta 3 y en Acceso Total todas. Pagas con Yape.</span></li>
       <li><b>Rinde simulacros o practica</b><span>Con cronómetro como el examen real, o sin tiempo y con la respuesta al instante.</span></li>
       <li><b>Mira tus resultados</b><span>Ves tu puntaje, en qué áreas fallas y cómo evolucionas.</span></li>
     </ol>
@@ -139,7 +139,7 @@
   <section class="wrap home-sec faq" aria-labelledby="homeFaqTitle">
     <h2 id="homeFaqTitle">Preguntas frecuentes</h2>
     <details><summary>¿Es una plataforma oficial de alguna universidad?</summary><p>No. Simulacros PE es una plataforma independiente de preparación. No está afiliada a ninguna universidad ni entidad del gobierno.</p></details>
-    <details><summary>¿Qué niveles de acceso hay?</summary><p>Tres: <strong>Básico</strong>, con solo preguntas fáciles; <strong>Intermedio</strong>, con fáciles e intermedias; y <strong>Completo</strong>, con las 3 dificultades. Primero eliges el periodo (día, semana, mes o año) y después el nivel. Las 3 modalidades de examen (estándar, personalizado y en grupo) están incluidas en todos los planes.</p></details>
+    <details><summary>¿Qué niveles de acceso hay?</summary><p>Tres: <strong>Meta Fija</strong>, con 1 sola universidad a elección; <strong>Multiversidad</strong>, con hasta 3 universidades; y <strong>Acceso Total</strong>, con todas las universidades sin límite. Los 3 incluyen las 3 dificultades de preguntas (fácil, intermedio y difícil) y las 3 modalidades de examen (estándar, personalizado y en grupo). Primero eliges el periodo (día, semana, mes o año) y después el nivel; al pagar eliges las universidades que quieres practicar.</p></details>
     <details><summary>¿Cómo pago?</summary><p>Con Yape. Pagas el monto exacto de tu plan, ingresas el número de operación y revisamos tu pago para activar tu acceso.</p></details>
     <details><summary>¿Puedo cambiar de plan?</summary><p>Sí. Cuando termine tu plan puedes elegir otro. Si compras uno nuevo mientras tienes acceso, el tiempo se suma.</p></details>
     <details><summary>¿Qué es el modo práctica?</summary><p>Un modo sin cronómetro donde ves la respuesta correcta y el sustento apenas respondes cada pregunta.</p></details>
@@ -405,6 +405,15 @@
           </ol>
           <button class="link-btn" type="button" id="copyNum">Copiar número</button>
         </div>
+      </div>
+      <!-- Universidades del plan: solo aparece en los niveles con tope
+           (Meta Fija = 1 y Multiversidad = hasta 3). Acceso Total no pide
+           nada porque incluye todo el catálogo. -->
+      <div class="field" id="payUnis" hidden>
+        <div class="lbl">Universidades que quieres practicar</div>
+        <p class="hint" id="payUnisHint"></p>
+        <div class="chips" id="payUnisList" role="group" aria-label="Universidades incluidas en tu plan"></div>
+        <p class="err-msg" id="payUnisErr"></p>
       </div>
       <div class="field">
         <label for="opInput">Número de operación de Yape</label>
@@ -778,6 +787,10 @@
       </div>
     </div>
     <p class="err-msg" id="pPhotoErr" role="alert" style="margin-top:-6px"></p>
+    <div class="field" id="pPlanField" hidden>
+      <span class="lbl">Tu plan</span>
+      <p class="hint" id="pPlanInfo"></p>
+    </div>
     <div class="field">
       <label for="pMail">Correo electrónico</label>
       <input class="input" id="pMail" type="email" maxlength="120" autocomplete="email" placeholder="tu@correo.com">
@@ -880,6 +893,14 @@
   <div class="dlg-title" id="gTitle">Dar acceso</div>
   <p id="gText"></p>
   <div class="rpills" id="gPlans" style="margin-top:16px"></div>
+  <!-- Universidades del plan: solo aparece en los niveles con tope (Meta Fija
+       = 1 y Multiversidad = hasta 3), igual que en la pantalla de pago. -->
+  <div class="field" id="gUnis" hidden style="margin-top:16px">
+    <div class="lbl">Universidades incluidas</div>
+    <p class="hint" id="gUnisHint"></p>
+    <div class="chips" id="gUnisList" role="group" aria-label="Universidades incluidas en el plan"></div>
+    <p class="err-msg" id="gUnisErr"></p>
+  </div>
   <div class="dlg-actions">
     <button class="btn line" type="button" data-close>Cancelar</button>
     <button class="btn" type="button" id="gOk">Dar acceso</button>

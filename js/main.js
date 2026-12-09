@@ -309,6 +309,19 @@ function openProfile() {
   setAvatar($('#pAvatar'), u);
   $('#pName').textContent = u.name;
   $('#pEmail').textContent = u.email || '';
+  // Plan vigente y universidades compradas (solo lectura: se cambian al
+  // comprar o renovar el plan).
+  const def = u.plan ? plan(u.plan) : null;
+  $('#pPlanField').hidden = !def;
+  if (def) {
+    const unis = (u.unisElegidas || []).join(', ');
+    $('#pPlanInfo').textContent = [
+      def.name,
+      accesoDePlan(u.plan),
+      unis ? `elegiste: ${unis}` : '',
+      u.until ? `vence el ${u.until.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' })}` : '',
+    ].filter(Boolean).join(' · ');
+  }
   $('#pUni').value = (u.goal && u.goal.uni) || '';
   $('#pFac').value = (u.goal && u.goal.facultad) || '';
   $('#pEsc').value = (u.goal && u.goal.escuela) || '';

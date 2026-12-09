@@ -23,7 +23,7 @@ from ayudas import (
     utcnow,
 )
 from database import obtener_conexion
-from planes import planes_por_defecto, resolver_plan
+from planes import planes_por_defecto, resolver_plan, limite_unis_de_plan
 
 admin_router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -39,6 +39,9 @@ class ModificarUsuario(BaseModel):
     activo: Optional[bool] = None
     meta_uni: Optional[str] = None
     meta_fecha: Optional[str] = None
+    # Universidades del plan (Meta Fija = 1, Multiversidad = hasta 3). Se
+    # manda como lista; el servidor valida el tope contra el plan final.
+    unis_elegidas: Optional[list] = None
 
 
 class RechazarPago(BaseModel):
@@ -175,12 +178,12 @@ def listar_usuarios(
             consulta += " ORDER BY fecha_registro DESC;"
             cursor.execute(consulta, tuple(argumentos))
             filas = cursor.fetchall()
-            # COLUMNAS_USUARIO son 17 campos; los dos últimos son los conteos
+            # COLUMNAS_USUARIO son 18 campos; los dos últimos son los conteos
             return [
                 {
                     **datos_usuario(f),
-                    "simulacros": f[17],
-                    "hoy": f[18],
+                    "simulacros": f[18],
+                    "hoy": f[19],
                 }
                 for f in filas
             ]
@@ -246,6 +249,44 @@ def modificar_usuario(
                     )
                     valores.append(base + timedelta(days=dias_plan))
                     cambios.append("plan_hasta = %s")
+
+            if "unis_elegidas" in datos.model_fields_set:
+                # Universidades del plan. El tope depende del plan que quede
+                # después de este cambio (si no se toca el plan, el que ya
+                # tiene): mismo criterio que al comprar.
+                plan_efectivo = (
+                    nuevo_plan if "plan" in datos.model_fields_set else fila[4]
+                )
+                limite = limite_unis_de_plan(plan_efectivo)
+                elegidas = []
+                for codigo in (datos.unis_elegidas or []):
+                    codigo = str(codigo).strip().upper()
+                    if codigo and codigo not in elegidas:
+                        elegidas.append(codigo)
+                if limite:
+                    if not elegidas:
+                        return {"error": "Elige la universidad del plan"}
+                    if len(elegidas) > limite:
+                        return {
+                            "error": (
+                                f"Tu plan permite elegir {limite} "
+                                f"{'universidad' if limite == 1 else 'universidades'} "
+                                "como máximo"
+                            )
+                        }
+                if elegidas:
+                    cursor.execute(
+                        "SELECT upper(codigo) FROM universidades "
+                        "WHERE activa = true AND codigo IS NOT NULL;"
+                    )
+                    conocidas = {f[0] for f in cursor.fetchall()}
+                    # Solo se exige estar en el catálogo si hay catálogo.
+                    if conocidas:
+                        invalidas = [c for c in elegidas if c not in conocidas]
+                        if invalidas:
+                            return {"error": "Elige universidades del catálogo"}
+                valores.append("|".join(elegidas) if elegidas else None)
+                cambios.append("unis_elegidas = %s")
 
             if "plan_hasta" in datos.model_fields_set and datos.plan_hasta:
                 try:
@@ -387,7 +428,8 @@ def listar_pagos(
                 SELECT
                     p.id, p.usuario_id, u.nombre, u.email,
                     p.plan, p.monto, p.operacion, p.comprobante,
-                    p.cupon, p.estado, p.motivo, p.fecha, p.revisado_at
+                    p.cupon, p.estado, p.motivo, p.fecha, p.revisado_at,
+                    p.unis_elegidas
                 FROM pagos p
                 JOIN usuarios u ON u.id = p.usuario_id
             """
@@ -405,6 +447,7 @@ def listar_pagos(
                     "plan": f[4], "monto": f[5], "operacion": f[6],
                     "comprobante": f[7], "cupon": f[8], "estado": f[9],
                     "motivo": f[10], "fecha": f[11], "revisado_at": f[12],
+                    "unis_elegidas": f[13],
                 }
                 for f in cursor.fetchall()
             ]
@@ -422,7 +465,7 @@ def aprobar_pago(pago_id: int, admin: dict = Depends(admin_actual)):
             cursor.execute("""
                 SELECT
                     p.id, p.usuario_id, p.plan, p.monto, p.cupon, p.estado,
-                    u.nombre, u.referido_por, u.plan_hasta
+                    u.nombre, u.referido_por, u.plan_hasta, p.unis_elegidas
                 FROM pagos p
                 JOIN usuarios u ON u.id = p.usuario_id
                 WHERE p.id = %s;
@@ -447,12 +490,13 @@ def aprobar_pago(pago_id: int, admin: dict = Depends(admin_actual)):
 
             cursor.execute("""
                 UPDATE usuarios
-                SET plan = %s, plan_hasta = %s
+                SET plan = %s, plan_hasta = %s,
+                    unis_elegidas = COALESCE(%s, unis_elegidas)
                 WHERE id = %s;
-            """, (plan["id"], nuevo_hasta, pago[1]))
+            """, (plan["id"], nuevo_hasta, pago[9], pago[1]))
 
             # Bono de referido: solo con pagos de cualquier plan MENSUAL
-            # (periodo mes, sea Básico, Intermedio o Completo)
+            # (periodo mes, sea Meta Fija, Multiversidad o Acceso Total)
             if plan.get("periodo") == "mes" and pago[7]:
                 cursor.execute(
                     "SELECT plan_hasta FROM usuarios WHERE id = %s;",

@@ -61,14 +61,35 @@ const accessState = u => !u ? 'none'
     : (u.until && u.until > new Date() ? 'active' : (u.plan ? 'expired' : 'none')));
 const hasPending = u => !!u && DB.payments.some(p => p.userId === u.id && p.status === 'pending');
 
-/* Dificultades que este usuario puede practicar: las que abre su nivel de plan
-   (Básico = fáciles, Intermedio = fáciles + intermedias, Completo = las 3).
-   El servidor es quien aplica el filtro de verdad; aquí solo se usa para no
-   enseñar opciones que luego le van a sobrar. El admin y quien no tiene plan
-   (solo llega hasta la prueba gratis) ven las 3. */
+/* Dificultades que este usuario puede practicar: hoy los 3 niveles de plan
+   abren las mismas 3 (lo que cambia entre uno y otro es la universidad,
+   ver unisPermitidas). El servidor es quien aplica el filtro de verdad;
+   aquí solo se usa para no enseñar opciones que luego le van a sobrar. */
 const TODAS_DIFS = () => DIFS.map(d => d[0]);
 const permitidasDe = u => (!u || u.rol === 'admin' || !u.plan) ? TODAS_DIFS() : DIFS_PLAN(u.plan);
 const difPermitida = k => permitidasDe(me()).includes(k);
+
+/* Universidades que este usuario puede practicar.
+   Devuelve el array de códigos elegidos al pagar, o null cuando no hay
+   límite (Acceso Total, administrador, sin plan o sin elección guardada).
+   Meta Fija da 1 y Multiversidad hasta 3, pero el tope real es la lista
+   que compró: aquí solo se aplica la que ya está elegida. El servidor
+   hace exactamente el mismo filtro. */
+const unisPermitidas = u => {
+  if (!u || u.rol === 'admin' || !u.plan) return null;
+  const limite = UNIS_PLAN(u.plan);
+  if (limite == null) return null;
+  const elegidas = (u.unisElegidas || []).map(x => String(x).toUpperCase()).filter(Boolean);
+  if (!elegidas.length) return null;
+  // Si el plan se cambió a uno con menos cupos, solo valen los primeros
+  // (mismo tope que aplica el servidor).
+  return elegidas.slice(0, limite);
+};
+// ¿Se puede practicar esa universidad con el plan actual? (sin código = sí)
+const uniPermitida = cod => {
+  const p = unisPermitidas(me());
+  return !p || !cod || p.includes(String(cod).toUpperCase());
+};
 const difBadge = k => `<span class="dif d${DIF_LVL[k]}"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>${DIF_LABEL[k]}</span>`;
 const examIcon = e => e.uni === 'UNALM' ? 'leaf' : /matem/i.test(e.title) ? 'sigma' : /cienc/i.test(e.title) ? 'flask' : /human/i.test(e.title) ? 'book' : 'cap';
 const recFor = eff => eff < 60 ? ['low', 'Se sugiere repasar'] : eff < 80 ? ['mid', 'Refuerza los detalles'] : ['high', 'Buen dominio'];
@@ -102,10 +123,15 @@ function fotoGuardada(id) {
   try { return localStorage.getItem(FOTO_LS(id)) || null; } catch (e) { return null; }
 }
 
-function grant(u, planId){
+/* Otorga un plan (panel admin o modo demo). Si el plan tiene tope de
+   universidades se guardan las elegidas; si es Acceso Total se limpian,
+   porque ahí no aplica límite. */
+function grant(u, planId, unis){
   const p = plan(planId);
   const base = accessState(u) === 'active' ? u.until : new Date();
   u.until = new Date(+base + p.ms); u.plan = planId;
+  if (UNIS_PLAN(planId) == null) u.unisElegidas = [];
+  else if (Array.isArray(unis)) u.unisElegidas = [...unis];
 }
 
 let toastTimer;

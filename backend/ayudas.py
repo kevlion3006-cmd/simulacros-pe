@@ -10,15 +10,21 @@ from database import obtener_conexion
 from planes import (
     TODAS_DIFICULTADES,
     dificultades_de_plan,
+    limite_unis_de_plan,
     nivel_de_plan,
     planes_por_defecto,
 )
 
 
+# OJO: unis_elegidas va al final a propósito. Hay lecturas posicionales de
+# esta tupla (tiene_acceso, dificultades_de_usuario, datos_usuario) y
+# consultas que le suman password_hash detrás; si se insertara en medio,
+# todos esos índices se correrían.
 COLUMNAS_USUARIO = """
     id, nombre, email, rol, plan, plan_hasta, activo,
     ref_code, referido_por, meta_uni, meta_fecha, tema,
-    universidad, facultad, escuela, telefono, fecha_registro
+    universidad, facultad, escuela, telefono, fecha_registro,
+    unis_elegidas
 """
 
 
@@ -57,6 +63,37 @@ MENSAJE_SIN_ACCESO = (
 )
 
 
+def mensaje_sin_universidad(permitidas) -> str:
+    """Aviso cuando el plan no incluye la universidad pedida.
+
+    El mismo texto venga de donde venga (examen, preguntas o sorteo):
+    así el estudiante entiende que es el tope de su plan y no un error
+    de la plataforma.
+    """
+    lista = ", ".join(sorted(permitidas))
+    return (
+        f"Tu plan solo incluye {lista}. Elige un plan Multiversidad o "
+        "Acceso Total para practicar más universidades."
+    )
+
+
+def universidades_del_token(authorization: Optional[str]):
+    """Universidades que puede practicar quien envía ese token (None = todas).
+
+    Sin token, con token inválido o con la cuenta desactivada no se limita
+    nada: esos endpoints son públicos (el panel los pide antes de iniciar
+    sesión). El filtro de verdad vive en POST /intentos, que sí exige
+    sesión y plan vigente.
+    """
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    usuario_id = leer_token_seguro(authorization[7:])
+    if usuario_id is None:
+        return None
+    usuario = cargar_usuario(usuario_id)
+    return unis_permitidas_de_usuario(usuario)
+
+
 def tiene_acceso(fila) -> bool:
     """True si esa fila de usuarios puede practicar ahora mismo.
 
@@ -87,6 +124,50 @@ def dificultades_de_usuario(fila) -> tuple:
     return dificultades_de_plan(fila[4])
 
 
+def unis_permitidas_de_fila(fila):
+    """Códigos de universidad que ese estudiante puede practicar.
+
+    Devuelve un set con los códigos permitidos, o None cuando no hay
+    límite (administrador, Acceso Total, id de plan desconocido o sin
+    elección guardada). None significa "todas": así una cuenta antigua que
+    compró antes de existir esta columna no se queda sin acceso.
+    """
+    if not fila or fila[3] == "admin":
+        return None
+    limite = limite_unis_de_plan(fila[4])
+    if not limite:
+        return None
+    elegidas = [
+        x.strip().upper()
+        for x in str(fila[17] if len(fila) > 17 and fila[17] else "").split("|")
+        if x.strip()
+    ]
+    if not elegidas:
+        return None
+    # Si el plan cambió a uno con menos cupos (p. ej. le dieron Meta Fija
+    # después de comprar Multiversidad), solo se respetan los primeros.
+    return set(elegidas[:limite])
+
+
+def unis_permitidas_de_usuario(usuario: dict):
+    """Igual que unis_permitidas_de_fila, pero sobre el usuario ya convertido."""
+    if not usuario or usuario.get("rol") == "admin":
+        return None
+    limite = limite_unis_de_plan(usuario.get("plan"))
+    if not limite:
+        return None
+    elegidas = [
+        x.strip().upper()
+        for x in str(usuario.get("unis_elegidas") or "").split("|")
+        if x.strip()
+    ]
+    if not elegidas:
+        return None
+    # Mismo tope que en unis_permitidas_de_fila: no se pasan los cupos
+    # aunque la lista guardada venga de un plan anterior con más.
+    return set(elegidas[:limite])
+
+
 def datos_usuario(fila) -> dict:
     """Convierte una fila de usuarios en la respuesta pública (sin password)."""
     # OJO: las fechas se guardan en UTC, así que la comparación también es UTC.
@@ -115,6 +196,8 @@ def datos_usuario(fila) -> dict:
         "escuela": fila[14],
         "telefono": fila[15],
         "fecha_registro": iso_utc(fila[16]),
+        # Códigos de universidad elegidos al pagar (pipe), p. ej. "UNALM|UNT".
+        "unis_elegidas": fila[17] if len(fila) > 17 else None,
     }
 
 

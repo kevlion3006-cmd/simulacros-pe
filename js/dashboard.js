@@ -75,7 +75,9 @@ function renderHero() {
 }
 
 function renderExams() {
-  const published = DB.exams.filter(e => e.published !== false);
+  // Solo los exámenes de las universidades que el plan deja practicar
+  // (el servidor ya recortó la lista; aquí se refuerza el filtro).
+  const published = DB.exams.filter(e => e.published !== false && uniPermitida(e.uni));
   const tags = [...new Set(published.map(e => e.uni))];
   if (filter !== 'all' && !tags.includes(filter)) filter = 'all';
   $('#filters').innerHTML = ['all', ...tags].map(t => `<button class="chip-btn" type="button" data-f="${esc(t)}" aria-pressed="${t === filter}">${t === 'all' ? 'Todos' : esc(t)}</button>`).join('');
@@ -113,11 +115,11 @@ function renderLists() {
 }
 
 function renderBanks() {
-  // Las cuentas se cuentan con las dificultades que su plan deja practicar:
-  // de otro modo prometeríamos preguntas que el servidor no le va a dar.
+  // Las cuentas se cuentan con lo que el plan deja practicar: de otro modo
+  // prometeríamos preguntas que el servidor no le va a dar.
   const permitidas = permitidasDe(me());
   $('#banks').innerHTML = AREAS.map(a => {
-    const qs = DB.questions.filter(q => q.area === a && permitidas.includes(q.dif));
+    const qs = DB.questions.filter(q => q.area === a && permitidas.includes(q.dif) && pasaPlanUni(q));
     return `<article class="card">
       <div class="card-top"><span class="tag">${qs.length} preguntas</span><span class="ico" aria-hidden="true">${ICON[AREA_ICON[a]]}</span></div>
       <h3>${a}</h3>
@@ -181,7 +183,8 @@ const plur = (n, s, p) => `${n} ${n === 1 ? s : p}`;
 const uniTags = () => {
   const s = new Set(DB.exams.filter(e => e.published !== false && e.uni).map(e => e.uni));
   for (const q of DB.questions) for (const u of (q.unis || [])) if (u) s.add(u);
-  return [...s];
+  // Las que el plan no incluye no se ofrecen tampoco como filtro.
+  return [...s].filter(t => uniPermitida(t));
 };
 
 function mapaUnis() {
@@ -202,11 +205,22 @@ function mapaUnis() {
   return m;
 }
 
+/* ¿Esa pregunta entra en las universidades que el plan deja practicar?
+   Sin universidad asignada no se descarta (no se puede adivinar a cuál
+   pertenece) y quien no tiene límite pasa siempre. */
+function pasaPlanUni(q) {
+  const p = unisPermitidas(me());
+  if (!p) return true;
+  if (!q.unis || !q.unis.length) return true;
+  return q.unis.some(u => p.includes(String(u).toUpperCase()));
+}
+
 function pasaUni(q, mapa) {
+  if (!pasaPlanUni(q)) return false;     // fuera del plan
   if (!B.unis.size) return true;          // "Todas": todo el banco
   const s = mapa.get(q.id);
   if (!s) return false;
-  for (const u of s) if (B.unis.has(u)) return true;
+  for (const u of s) if (B.unis.has(u) && uniPermitida(u)) return true;
   return false;
 }
 
@@ -445,8 +459,7 @@ function renderBuilder() {
     pista.hidden = !fuera.length;
     if (fuera.length) {
       const def = me() && me().plan ? plan(me().plan) : null;
-      pista.textContent = `${fuera.join(' y ')} ${fuera.length > 1 ? 'quedan' : 'queda'} fuera de tu plan${def ? ' ' + def.name : ''}. `
-        + 'Con el plan Completo practicas las 3 dificultades.';
+      pista.textContent = `${fuera.join(' y ')} ${fuera.length > 1 ? 'quedan' : 'queda'} fuera de tu plan${def ? ' ' + def.name : ''}.`;
     }
   }
 

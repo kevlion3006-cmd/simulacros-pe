@@ -141,7 +141,7 @@ async function renderPayments() {
     const last = pending
       ? `<div class="row-actions"><button class="btn sm" type="button" data-act="approve" data-id="${p.id}">Aprobar</button><button class="btn sm line" type="button" data-act="reject" data-id="${p.id}">Rechazar</button></div>`
       : `<span class="st ${p.status === 'approved' ? 'active' : 'expired'}">${p.status === 'approved' ? 'Aprobado' : 'Rechazado'}</span>`;
-    return `<tr><td class="cell-user"><strong>${esc(u.name)}</strong><small>${esc(u.email)}</small></td><td>${plan(p.plan).name}</td>
+    return `<tr><td class="cell-user"><strong>${esc(u.name)}</strong><small>${esc(u.email)}</small></td><td>${plan(p.plan).name}${p.unis && p.unis.length ? `<small class="cp-note">${esc(p.unis.join(', '))}</small>` : ''}</td>
       <td class="num">${money(p.amount)}${p.coupon ? `<small class="cp-note">${esc(p.coupon)}</small>` : ''}</td><td class="num">${esc(p.op)}</td>
       <td>${p.proof ? `<button class="link-btn" type="button" data-act="proof" data-id="${p.id}">Ver captura</button>` : '<span class="muted">-</span>'}</td>
       <td>${fmtDT(p.ts)}</td><td>${last}</td></tr>`;
@@ -161,7 +161,7 @@ function grantHours(u, hours) {
 async function reviewPayment(id, action) {
   const p = DB.payments.find(x => x.id === id), u = DB.users.find(x => x.id === p.userId), approve = action === 'approve';
   const yes = await ask(approve
-    ? {title:'¿Aprobar este pago?', text:`Se activará el plan ${plan(p.plan).name} para ${u.name}.`, yes:'Aprobar pago', no:'Cancelar'}
+    ? {title:'¿Aprobar este pago?', text:`Se activará el plan ${plan(p.plan).name} para ${u.name}${p.unis && p.unis.length ? ` con las universidades ${esc(p.unis.join(', '))}` : ''}.`, yes:'Aprobar pago', no:'Cancelar'}
     : {title:'¿Rechazar este pago?', text:`${u.name} no recibirá acceso con esta operación.`, yes:'Rechazar pago', no:'Cancelar'});
   if (!yes) return;
 
@@ -183,6 +183,8 @@ async function reviewPayment(id, action) {
   p.status = approve ? 'approved' : 'rejected';
   if (approve) {
     grant(u, p.plan);
+    // Universidades elegidas al pagar (Meta Fija / Multiversidad)
+    if (p.unis && p.unis.length) u.unisElegidas = [...p.unis];
     const cp = p.coupon && DB.coupons.find(x => x.code === p.coupon); if (cp) cp.used++;
     // Bono de referido: SOLO con pagos de cualquier plan MENSUAL del amigo
     // invitado (una única vez: cuenta el primer pago aprobado de periodo Mes;
@@ -226,7 +228,7 @@ function fillUsers() {
       <td class="cell-user"><strong>${esc(u.name)}${u.id === meId ? ' (tú)' : ''}</strong><small>${esc(u.email)}</small></td>
       <td>${g.uni ? esc(g.uni) : '<span class="muted">-</span>'}</td>
       <td>${carr.join('<br>') || '<span class="muted">-</span>'}</td>
-      <td>${u.plan ? plan(u.plan).name : '<span class="muted">-</span>'}</td>
+      <td>${u.plan ? plan(u.plan).name + (u.unisElegidas && u.unisElegidas.length ? `<br><small class="cp-note">${esc(u.unisElegidas.join(', '))}</small>` : '') : '<span class="muted">-</span>'}</td>
       <td><span class="st ${chip[0]}">${chip[1]}</span></td>
       <td>${vence}</td>
       <td class="num">${nSim}</td>
@@ -236,7 +238,45 @@ function fillUsers() {
     </tr>`;
   }).join('') : emptyRow(8, 'No hay usuarios que coincidan con la búsqueda.');
 }
-let grantUser = null, grantPlan = 'semana-completo';
+let grantUser = null, grantPlan = 'semana-completo', grantUnis = [];
+
+/* Universidades del plan que se va a otorgar: mismo criterio que en la
+   pantalla de pago (Meta Fija = 1, Multiversidad = hasta 3). Acceso Total
+   no pide nada porque ya incluye todo el catálogo. */
+function pintarUnisGrant() {
+  const limite = UNIS_PLAN(grantPlan);
+  const campo = $('#gUnis');
+  if (!limite) { campo.hidden = true; grantUnis = []; return; }
+  const cat = catalogoUnis();
+  const validas = new Set(cat.map(c => c.cod));
+  // Arranca con lo que ya tiene elegido, sin pasar del tope del plan nuevo.
+  if (!grantUnis.length && grantUser && grantUser.unisElegidas) grantUnis = [...grantUser.unisElegidas];
+  grantUnis = grantUnis.filter(c => validas.has(c)).slice(0, limite);
+  campo.hidden = false;
+  $('#gUnisHint').textContent = limite === 1
+    ? 'Este plan incluye 1 sola universidad: elige la que va a practicar.'
+    : `Este plan incluye hasta ${limite} universidades: elige las que va a practicar.`;
+  $('#gUnisErr').textContent = '';
+  $('#gUnisList').innerHTML = cat.length
+    ? cat.map(c => `<button class="chip-btn" type="button" data-grantuni="${esc(c.cod)}"
+        aria-pressed="${grantUnis.includes(c.cod)}">${esc(c.nombre)}</button>`).join('')
+    : '<span class="hint">Aún no hay universidades cargadas. Escríbenos para agregar la tuya.</span>';
+}
+
+$('#gUnisList').addEventListener('click', e => {
+  const b = e.target.closest('[data-grantuni]');
+  if (!b) return;
+  const cod = b.dataset.grantuni;
+  const limite = UNIS_PLAN(grantPlan) || 0;
+  if (grantUnis.includes(cod)) grantUnis = grantUnis.filter(x => x !== cod);
+  else if (grantUnis.length >= limite) {
+    $('#gUnisErr').textContent = `Este plan permite elegir ${limite} ${limite === 1 ? 'universidad' : 'universidades'} como máximo.`;
+    return;
+  } else grantUnis = [...grantUnis, cod];
+  $('#gUnisErr').textContent = '';
+  pintarUnisGrant();
+});
+
 function openGrant(id) {
   grantUser = DB.users.find(u => u.id === id);
   // Si ya tiene un plan, se preselecciona el mismo (normalizado al id de la
@@ -244,17 +284,37 @@ function openGrant(id) {
   // Si no, vuelve el valor por defecto (no se arrastra el del usuario anterior).
   const actual = plan(grantUser.plan);
   grantPlan = actual ? actual.id : 'semana-completo';
+  grantUnis = [];
   $('#gText').textContent = `Elige el plan para ${grantUser.name}. Si ya tiene acceso activo, el tiempo se suma al que le queda.`;
   $('#gPlans').innerHTML = PLANS.map(p => `<label class="rpill"><input type="radio" name="gPlan" value="${p.id}"${p.id === grantPlan ? ' checked' : ''}>${p.name} · S/ ${p.price}</label>`).join('');
+  // Cambiar de nivel cambia el tope de universidades: se repinta la lista.
+  $('#gPlans').onchange = () => {
+    const s = document.querySelector('input[name="gPlan"]:checked');
+    if (s) { grantPlan = s.value; pintarUnisGrant(); }
+  };
+  pintarUnisGrant();
   $('#gDlg').showModal();
 }
 $('#gOk').onclick = async () => {
   const sel = document.querySelector('input[name="gPlan"]:checked'); if (!sel) return;
   grantPlan = sel.value;
+  const limite = UNIS_PLAN(grantPlan);
+  if (limite) {
+    if (!grantUnis.length) {
+      $('#gUnisErr').textContent = limite === 1
+        ? 'Elige la universidad que va a practicar.'
+        : 'Elige al menos una universidad.';
+      $('#gUnisErr').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+    $('#gUnisErr').textContent = '';
+  }
+  const cuerpo = { plan: grantPlan };
+  if (limite) cuerpo.unis_elegidas = [...grantUnis];
   if (enServidor()) {
     // El servidor suma los dias sobre el acceso vigente y devuelve la fecha ya
     // calculada: asi el panel y la app del usuario siempre muestran lo mismo.
-    const r = await guardarEnServidor('/usuarios/' + grantUser.id, 'PATCH', { plan: grantPlan }, true);
+    const r = await guardarEnServidor('/usuarios/' + grantUser.id, 'PATCH', cuerpo, true);
     if (r === 'error') return;
     if (r === false) { toast('Sin conexión con el servidor. Intenta de nuevo.'); return; }
     const actualizado = r && r.usuario;
@@ -263,8 +323,9 @@ $('#gOk').onclick = async () => {
       grantUser = DB.users.find(x => x.id === actualizado.id) || grantUser;
       grantUser.plan = actualizado.plan;
       grantUser.until = actualizado.plan_hasta ? new Date(actualizado.plan_hasta) : null;
-    } else grant(grantUser, grantPlan);   // respaldo sin conexion
-  } else grant(grantUser, grantPlan);
+      grantUser.unisElegidas = splitUnis(actualizado.unis_elegidas);
+    } else grant(grantUser, grantPlan, limite ? grantUnis : []);   // respaldo sin conexion
+  } else grant(grantUser, grantPlan, limite ? grantUnis : []);
   audit('Dio acceso', `${grantUser.name}, plan ${plan(grantPlan).name}`);
   $('#gDlg').close(); toast(`Acceso ${plan(grantPlan).name} activado para ${grantUser.name}.`); renderAdmin();
 };
@@ -870,7 +931,7 @@ function renderExamsAdmin() {
       </section>
       <section class="settings" aria-label="Planes">
         <h3>Planes</h3>
-        <p class="muted">La matriz tiene 4 periodos (una columna por periodo) y 3 niveles de acceso (Básico, Intermedio y Completo), 12 planes en total. Cambias la duración de cada periodo y el precio de cada celda: el cambio se refleja en la web, en el pago y al conceder accesos. El "Ahorras %" se calcula solo, comparando con el plan del mismo nivel de un día.</p>
+        <p class="muted">La matriz tiene 4 periodos (una columna por periodo) y 3 niveles de acceso (Meta Fija, Multiversidad y Acceso Total), 12 planes en total. Cambias la duración de cada periodo y el precio de cada celda: el cambio se refleja en la web, en el pago y al conceder accesos. El "Ahorras %" se calcula solo, comparando con el plan del mismo nivel de un día. Los 3 niveles abren las mismas 3 dificultades; lo que cambia es cuántas universidades se pueden practicar: 1, hasta 3 o todas.</p>
         <div class="settings-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:start;gap:16px">
           ${PERIODOS.map(per => {
             const ps = planesDePeriodo(per.id);
@@ -1043,13 +1104,13 @@ function renderActivity() {
 
 /* ---------- Exportar a Excel (CSV) ---------- */
 function exportPayments() {
-  downloadFile('pagos.csv', toCSV([['Fecha', 'Estudiante', 'Correo', 'Plan', 'Monto', 'Cupón', 'N° de operación', 'Estado'],
-    ...DB.payments.map(p => { const u = DB.users.find(x => x.id === p.userId) || {}; return [fmtDT(p.ts), u.name, u.email, plan(p.plan).name, p.amount.toFixed(2), p.coupon || '', p.op, {pending:'Pendiente', approved:'Aprobado', rejected:'Rechazado'}[p.status]]; })]));
+  downloadFile('pagos.csv', toCSV([['Fecha', 'Estudiante', 'Correo', 'Plan', 'Universidades elegidas', 'Monto', 'Cupón', 'N° de operación', 'Estado'],
+    ...DB.payments.map(p => { const u = DB.users.find(x => x.id === p.userId) || {}; return [fmtDT(p.ts), u.name, u.email, plan(p.plan).name, (p.unis || []).join(' | '), p.amount.toFixed(2), p.coupon || '', p.op, {pending:'Pendiente', approved:'Aprobado', rejected:'Rechazado'}[p.status]]; })]));
   audit('Exportó pagos', 'Archivo CSV');
 }
 function exportUsers() {
-  downloadFile('usuarios.csv', toCSV([['Nombre', 'Correo', 'Plan', 'Estado', 'Vence', 'Simulacros rendidos', 'Universidad meta', 'Facultad', 'Escuela', 'Fecha del examen'],
-    ...DB.users.map(u => [u.name, u.email, u.plan ? plan(u.plan).name : '', STATE_CHIP[accessState(u)][1], u.until ? todayKey(u.until) : '', u.simulacros != null ? u.simulacros : u.results.filter(r => !r.practice).length, u.goal ? u.goal.uni || '' : '', u.goal ? u.goal.facultad || '' : '', u.goal ? u.goal.escuela || '' : '', u.goal ? u.goal.date : ''])]));
+  downloadFile('usuarios.csv', toCSV([['Nombre', 'Correo', 'Plan', 'Universidades del plan', 'Estado', 'Vence', 'Simulacros rendidos', 'Universidad meta', 'Facultad', 'Escuela', 'Fecha del examen'],
+    ...DB.users.map(u => [u.name, u.email, u.plan ? plan(u.plan).name : '', (u.unisElegidas || []).join(' | '), STATE_CHIP[accessState(u)][1], u.until ? todayKey(u.until) : '', u.simulacros != null ? u.simulacros : u.results.filter(r => !r.practice).length, u.goal ? u.goal.uni || '' : '', u.goal ? u.goal.facultad || '' : '', u.goal ? u.goal.escuela || '' : '', u.goal ? u.goal.date : ''])]));
   audit('Exportó usuarios', 'Archivo CSV');
 }
 

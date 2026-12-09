@@ -6,13 +6,15 @@ Cada plan se guarda con un id compuesto (periodo + nivel), por ejemplo
 columna (usuarios.plan y pagos.plan) y no hace falta migrar tablas para
 añadir niveles.
 
-El nivel decide qué dificultades de preguntas se le pueden mostrar:
-    Básico     -> solo fáciles
-    Intermedio -> fáciles + intermedias
-    Completo   -> las 3 dificultades
+El nivel decide CUÁNTAS UNIVERSIDADES se le pueden practicar:
+    Meta Fija     -> 1 sola universidad a elección
+    Multiversidad -> hasta 3 universidades
+    Acceso Total  -> todas las universidades del catálogo
 
-Los 4 periodos incluyen las mismas 3 modalidades de examen (estándar,
-personalizado y en grupo), así que aquí solo se define duración y precio.
+Los 3 niveles abren las mismas 3 dificultades de preguntas (fácil,
+intermedio y difícil) y las mismas 3 modalidades de examen (estándar,
+práctica y en grupo): lo que cambia entre uno y otro es el catálogo de
+universidades al que se tiene acceso.
 
 Módulo sin dependencias ni de FastAPI ni de la base de datos: lo usan
 ayudas.py, main.py, rutas_admin.py y seed.py.
@@ -26,11 +28,13 @@ PERIODOS = [
     ("anio", "Año", 365),
 ]
 
-# (id, nombre, dificultades que abre, descripción)
+# (id, nombre, universidades que abre, descripción)
+# Los 3 niveles abren las mismas 3 dificultades; lo que cambia es el
+# número de universidades que se pueden practicar.
 NIVELES = [
-    ("basico", "Básico", ("facil",), "Solo preguntas fáciles"),
-    ("intermedio", "Intermedio", ("facil", "intermedio"), "Fáciles e intermedias"),
-    ("completo", "Completo", ("facil", "intermedio", "dificil"), "Los 3 niveles"),
+    ("basico", "Meta Fija", 1, "1 sola universidad a elección"),
+    ("intermedio", "Multiversidad", 3, "Hasta 3 universidades"),
+    ("completo", "Acceso Total", None, "Todas las universidades"),
 ]
 
 TODAS_DIFICULTADES = ("facil", "intermedio", "dificil")
@@ -43,8 +47,8 @@ PRECIOS = {
     "anio": {"basico": 100, "intermedio": 120, "completo": 150},
 }
 
-# Ids antiguos (antes solo existía el periodo): apuntan al nivel completo,
-# que es lo que incluían los 3 planes originales.
+# Ids antiguos (antes solo existía el periodo): apuntan al nivel Acceso
+# Total, que es lo que incluían los 3 planes originales.
 PLANES_ANTIGUOS = {
     "dia": "dia-completo",
     "semana": "semana-completo",
@@ -86,7 +90,7 @@ def planes_por_defecto():
     """Las 12 celdas de la matriz, en orden: periodo (fuera) y nivel (dentro)."""
     planes = []
     for periodo_id, periodo_nombre, dias in PERIODOS:
-        for nivel_id, nivel_nombre, _difs, _desc in NIVELES:
+        for nivel_id, nivel_nombre, _max_unis, _desc in NIVELES:
             precio = PRECIOS[periodo_id][nivel_id]
             planes.append({
                 "id": f"{periodo_id}-{nivel_id}",
@@ -110,7 +114,7 @@ def nivel_de_plan(plan_id):
     if not plan_id:
         return None
     if plan_id in PLANES_ANTIGUOS:
-        # Los planes viejos daban todas las dificultades.
+        # Los planes viejos equivalen a Acceso Total (todas las universidades).
         return "completo"
     nivel = str(plan_id).rsplit("-", 1)[-1]
     return nivel if any(n[0] == nivel for n in NIVELES) else None
@@ -144,20 +148,32 @@ def resolver_plan(planes, plan_id):
 def dificultades_de_plan(plan_id):
     """Dificultades que puede practicar quien tiene ese plan.
 
-    Un id desconocido abre todas: nadie se queda sin preguntas por un id
-    raro. Quien no tiene plan no llega aquí (tiene_acceso lo para antes).
+    Los 3 niveles abren las mismas 3 dificultades (fácil, intermedio y
+    difícil): lo que cambia entre ellos es el catálogo de universidades,
+    ver limite_unis_de_plan. Un id desconocido también abre todas: nadie
+    se queda sin preguntas por un id raro. Quien no tiene plan no llega
+    aquí (tiene_acceso lo para antes).
     """
-    nivel = nivel_de_plan(plan_id)
-    if not nivel:
-        return TODAS_DIFICULTADES
-    for nivel_id, _nombre, dificultades, _desc in NIVELES:
-        if nivel_id == nivel:
-            return tuple(dificultades)
     return TODAS_DIFICULTADES
 
 
+def limite_unis_de_plan(plan_id):
+    """Cuántas universidades puede practicar quien tiene ese plan.
+
+    Devuelve un entero con el máximo, o None sin límite (Acceso Total,
+    admin o id desconocido). None no es un error: es "todas".
+    """
+    nivel = nivel_de_plan(plan_id)
+    if not nivel:
+        return None
+    for nivel_id, _nombre, max_unis, _desc in NIVELES:
+        if nivel_id == nivel:
+            return max_unis
+    return None
+
+
 def etiqueta_plan(plan_id):
-    """Nombre para mostrar: 'Mes Completo'; con ids antiguos, 'Mes'."""
+    """Nombre para mostrar: 'Mes Acceso Total'; con ids antiguos, 'Mes'."""
     periodo = periodo_de_plan(plan_id)
     nivel = nivel_de_plan(plan_id)
     if not periodo or not nivel:

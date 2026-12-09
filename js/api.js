@@ -104,6 +104,8 @@ const mapUser = u => ({
     : null,
   rol: u.rol || 'estudiante',
   estado: u.estado || 'active',
+  // Universidades elegidas al pagar el plan (Meta Fija = 1, Multiversidad = 3)
+  unisElegidas: splitUnis(u.unis_elegidas),
   photo: fotoGuardada(String(u.id)),
   simulacros: u.simulacros,   // solo /admin/usuarios: total rendidos
   hoy: u.hoy,                 // solo /admin/usuarios: rendidos hoy
@@ -172,6 +174,8 @@ const mapPayment = p => ({
   status: p.estado,
   coupon: p.cupon || null,
   proof: p.comprobante || null,
+  // Universidades que eligió al comprar (Meta Fija / Multiversidad)
+  unis: splitUnis(p.unis_elegidas),
   motivo: p.motivo || null,
   approvedAt: p.revisado_at ? new Date(p.revisado_at) : null,
 });
@@ -234,7 +238,10 @@ async function cargarAjustes() {
 }
 
 async function cargarExamenes() {
-  const exs = await net('/examenes');
+  // Con sesión enviada el servidor recorta el catálogo a las universidades
+  // del plan; sin sesión (invitado) llega completo.
+  const conSesion = !!getToken();
+  const exs = await net('/examenes', { auth: conSesion });
   if (!Array.isArray(exs) || !exs.length) return;
   const publicados = exs.filter(e => e.publicado !== false && e.activo !== false);
   DB.exams = (publicados.length ? publicados : exs).map(mapExam);
@@ -244,7 +251,7 @@ async function cargarExamenes() {
   const lista = [];
   for (const e of DB.exams) {
     try {
-      const ps = await net('/preguntas/' + e.dbId);
+      const ps = await net('/preguntas/' + e.dbId, { auth: conSesion });
       ps.forEach(p => {
         if (p.clave && !vistas.has(p.clave)) { vistas.add(p.clave); lista.push(mapQuestion(p)); }
       });
@@ -366,6 +373,7 @@ async function refrescarAcceso() {
     u.plan = r.usuario.plan || null;
     u.until = fechaUTC(r.usuario.plan_hasta);
     u.estado = r.usuario.estado || 'active';
+    u.unisElegidas = splitUnis(r.usuario.unis_elegidas);
     return u;
   } catch { return null; }
 }
