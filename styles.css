@@ -1302,6 +1302,26 @@ body.practice .timer-card,body.practice .hdr-timer{display:none!important}
 .home-hero h1 .cifra{font-size:min(1em, calc((100cqw - 8px) / 12.1))}
 .home-hero .lead{color:var(--hero-text-soft);font-size:18px;max-width:46ch;margin:0 0 26px}
 .hint-light{margin:14px 0 0;color:var(--hero-text-soft);font-size:13.5px}
+/* ---------- Logos de universidades: fila sobre el titular del hero ---------- */
+.hero-unis{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 20px;margin:0 0 6px}
+.hero-unis-i{display:flex;flex-direction:column;align-items:center;gap:9px;width:74px}
+.hero-unis-i.wide{width:132px}
+.hero-unis-i img{height:60px;width:100%;object-fit:contain;object-position:center;
+  transition:transform .3s cubic-bezier(.2,.7,.3,1.25);
+  filter:drop-shadow(0 3px 8px rgba(0,0,0,.28))}
+/* El sello de la UNI es rojo muy oscuro: sin ayuda se pierde sobre el fondo */
+.hero-unis-i.dim img{filter:drop-shadow(0 3px 8px rgba(0,0,0,.28)) brightness(1.5) saturate(1.2)}
+/* Zoom al pasar el mouse (el requisito del maquetado) */
+.hero-unis-i:hover img{transform:scale(1.18)}
+.hero-unis-i b{font-size:11.5px;font-weight:600;letter-spacing:.05em;color:rgba(255,255,255,.85);transition:color .2s ease}
+.hero-unis-i:hover b{color:#fff}
+@media (prefers-reduced-motion:reduce){.hero-unis-i img{transition:none}}
+@media (max-width:640px){
+  .hero-unis{gap:14px 16px}
+  .hero-unis-i{width:62px}
+  .hero-unis-i.wide{width:110px}
+  .hero-unis-i img{height:50px}
+}
 .sample{background:var(--surface);color:var(--text);border-radius:20px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.28)}
 /* El enunciado del triángulo ocupa 2 líneas (3 a 320 px) y el de la función
    1: se reservan siempre 2 para que las dos tarjetas midan lo mismo y la
