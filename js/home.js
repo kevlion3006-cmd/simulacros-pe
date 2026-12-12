@@ -106,6 +106,35 @@ function renderHome() {
 function showHome() {
   guestState.on = false;
   renderHome(); setView('home'); pushPath('/inicio'); track('view_home');
+  montarCarruselUnis();
+}
+
+/* Carrusel de universidades del titular: las flechas desplazan la pista y se
+   apagan solas en los extremos. Se monta una sola vez y se vuelve a medir
+   cada vez que la portada se muestra (estaba oculta al cargar la página). */
+let carrUnisListo = false;
+function montarCarruselUnis() {
+  const carr = document.querySelector('.hero-unis-carr');
+  if (!carr) return;
+  const pista = carr.querySelector('.hero-unis-pista');
+  const botones = [...carr.querySelectorAll('.hero-unis-nav')];
+  const paso = () => Math.max(130, Math.round(pista.clientWidth * 0.6));
+  const actualizar = () => {
+    const max = pista.scrollWidth - pista.clientWidth;
+    botones.forEach(b => {
+      const dir = Number(b.dataset.dir) || 1;
+      b.disabled = max <= 2 || (dir < 0 ? pista.scrollLeft <= 2 : pista.scrollLeft >= max - 2);
+    });
+  };
+  if (!carrUnisListo) {
+    carrUnisListo = true;
+    botones.forEach(b => b.addEventListener('click', () => {
+      pista.scrollBy({left: paso() * (Number(b.dataset.dir) || 1), behavior: 'smooth'});
+    }));
+    pista.addEventListener('scroll', actualizar, {passive: true});
+    addEventListener('resize', actualizar, {passive: true});
+  }
+  requestAnimationFrame(actualizar);
 }
 
 // 5 preguntas gratis sin crear cuenta. El resultado no se guarda.

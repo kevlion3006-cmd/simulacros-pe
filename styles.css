@@ -1302,23 +1302,71 @@ body.practice .timer-card,body.practice .hdr-timer{display:none!important}
 .home-hero h1 .cifra{font-size:min(1em, calc((100cqw - 8px) / 12.1))}
 .home-hero .lead{color:var(--hero-text-soft);font-size:18px;max-width:46ch;margin:0 0 26px}
 .hint-light{margin:14px 0 0;color:var(--hero-text-soft);font-size:13.5px}
-/* ---------- Logos de universidades: fila compacta sobre el titular del hero ---------- */
-.hero-unis{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;gap:13px;margin:0 0 22px}
-.hero-unis-i{display:flex;flex-direction:column;align-items:center;gap:7px;width:56px}
-.hero-unis-i img{height:46px;width:100%;object-fit:contain;object-position:center;
-  transition:transform .3s cubic-bezier(.2,.7,.3,1.25);
+/* ---------- Logos de universidades: carrusel de tarjetas sobre el titular ---------- */
+.hero-unis{margin:0 0 26px}
+.hero-unis-t{margin:0 0 14px;font-size:11px;font-weight:700;letter-spacing:.09em;
+  text-transform:uppercase;color:rgba(255,255,255,.6)}
+.hero-unis-carr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
+/* La pista lleva aire sobrante arriba y abajo (con margen negativo para que el
+   bloque no crezca): sin ese aire el zoom al pasar el mouse se cortaría al
+   borde. El aire lateral va en la primera y la última tarjeta, para que ninguna
+   tape las flechas al agrandarse. */
+.hero-unis-pista{display:flex;align-items:center;gap:10px;overflow-x:auto;
+  scroll-snap-type:x proximity;scroll-padding-inline:8px;
+  padding:30px 0 28px;margin:-30px 0 -28px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hero-unis-pista::-webkit-scrollbar{display:none}
+.hero-unis-i:first-child{margin-left:8px}
+.hero-unis-i:last-child{margin-right:8px}
+.hero-unis-nav{width:30px;height:30px;padding:0;display:grid;place-items:center;
+  border:1px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(255,255,255,.08);
+  color:rgba(255,255,255,.92);font-size:21px;line-height:1;cursor:pointer;
+  transition:background .2s ease,border-color .2s ease,transform .2s ease,opacity .2s ease}
+.hero-unis-nav:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.65);transform:scale(1.1)}
+.hero-unis-nav[disabled]{opacity:.3;cursor:default}
+.hero-unis-nav[disabled]:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);transform:none}
+.hero-unis-i{flex:0 0 auto;scroll-snap-align:start;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:9px;width:78px;min-height:86px;
+  padding:10px 6px 11px;border:1px solid rgba(255,255,255,.16);border-radius:13px;
+  background:rgba(255,255,255,.06);cursor:pointer;
+  transition:transform .32s cubic-bezier(.2,.8,.3,1.25),box-shadow .32s ease,
+    background .32s ease,border-color .32s ease}
+.hero-unis-i img{height:44px;width:100%;object-fit:contain;object-position:center;
+  transition:transform .32s cubic-bezier(.2,.8,.3,1.25);
   filter:drop-shadow(0 3px 8px rgba(0,0,0,.28))}
 /* El sello de la UNI es rojo muy oscuro: sin ayuda se pierde sobre el fondo */
 .hero-unis-i.dim img{filter:drop-shadow(0 3px 8px rgba(0,0,0,.28)) brightness(1.5) saturate(1.2)}
-/* Zoom al pasar el mouse (el requisito del maquetado) */
-.hero-unis-i:hover img{transform:scale(1.18)}
-.hero-unis-i b{font-size:11px;font-weight:600;letter-spacing:.04em;color:rgba(255,255,255,.85);transition:color .2s ease}
+/* Zoom fuerte al pasar el mouse: la tarjeta se agranda, se levanta y enciende */
+.hero-unis-i:hover{transform:translateY(-10px) scale(1.32);
+  background:rgba(255,255,255,.17);border-color:rgba(255,255,255,.6);
+  box-shadow:0 18px 32px rgba(0,0,0,.45);z-index:3}
+.hero-unis-i:hover img{transform:scale(1.16)}
+.hero-unis-i b{font-size:11px;font-weight:700;letter-spacing:.04em;
+  color:rgba(255,255,255,.88);transition:color .2s ease}
 .hero-unis-i:hover b{color:#fff}
-@media (prefers-reduced-motion:reduce){.hero-unis-i img{transition:none}}
-@media (max-width:640px){
-  .hero-unis{gap:11px 12px;margin-bottom:18px}
-  .hero-unis-i{width:50px}
-  .hero-unis-i img{height:40px}
+@media (prefers-reduced-motion:reduce){
+  .hero-unis-i,.hero-unis-i img,.hero-unis-nav{transition:none}
+  .hero-unis-i:hover{transform:none}
+  .hero-unis-i:hover img{transform:none}
+}
+/* Celular / tablet: el carrusel baja del titular y queda debajo del hero,
+   con tarjetas más grandes y sin flechas (se arrastra con el dedo). */
+@media (max-width:900px){
+  .home-hero-in > div:first-child{display:flex;flex-direction:column}
+  .hero-unis{order:1;position:relative;margin:0;padding-top:26px;border-top:0}
+  /* La separación va de borde a borde de la pantalla, como en el modelo */
+  .hero-unis::before{content:"";position:absolute;top:0;left:-100vw;right:-100vw;
+    height:1px;background:var(--hero-border)}
+  .hero-unis-t{margin-bottom:16px}
+  .hero-unis-carr{grid-template-columns:minmax(0,1fr)}
+  .hero-unis-nav{display:none}
+  .hero-unis-pista{gap:12px;padding:28px 20px 26px;margin:-28px -20px -26px;
+    scroll-padding-inline:20px}
+  .hero-unis-i{width:104px;min-height:108px;padding:13px 8px 14px;gap:11px}
+  .hero-unis-i:first-child{margin-left:0}
+  .hero-unis-i:last-child{margin-right:0}
+  .hero-unis-i img{height:58px}
+  .hero-unis-i b{font-size:12.5px}
 }
 .sample{background:var(--surface);color:var(--text);border-radius:20px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.28)}
 /* El enunciado del triángulo ocupa 2 líneas (3 a 320 px) y el de la función
