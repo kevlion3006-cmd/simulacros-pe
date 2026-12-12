@@ -1331,13 +1331,11 @@ body.practice .timer-card,body.practice .hdr-timer{display:none!important}
   background:rgba(255,255,255,.06);cursor:pointer;
   transition:transform .32s cubic-bezier(.2,.8,.3,1.25),box-shadow .32s ease,
     background .32s ease,border-color .32s ease}
-/* Ficha blanca detrás de cada logo: los escudos a color y las marcas de tinta
-   oscura (PUCP azul, UNFV negro) se leen igual con cualquier fondo del hero.
-   El padding es parte del alto (box-sizing:border-box), así la tarjeta no crece. */
 .hero-unis-i img{height:44px;width:100%;object-fit:contain;object-position:center;
-  background:#fff;border-radius:9px;padding:3px 5px;
   transition:transform .32s cubic-bezier(.2,.8,.3,1.25);
   filter:drop-shadow(0 3px 8px rgba(0,0,0,.28))}
+/* El sello de la UNI es rojo muy oscuro: sin ayuda se pierde sobre el fondo */
+.hero-unis-i.dim img{filter:drop-shadow(0 3px 8px rgba(0,0,0,.28)) brightness(1.5) saturate(1.2)}
 /* Zoom fuerte al pasar el mouse: la tarjeta se agranda, se levanta y enciende */
 .hero-unis-i:hover{transform:translateY(-10px) scale(1.32);
   background:rgba(255,255,255,.17);border-color:rgba(255,255,255,.6);
