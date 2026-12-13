@@ -241,6 +241,9 @@
 :root[data-theme="kawaii"] .summary .stat-sub{color:#525A76;opacity:1}
 :root[data-theme="kawaii"] .summary .stat b{color:#16233F}
 :root[data-theme="kawaii"] .summary .stat+.stat{border-color:#C6C2B5}
+/* En la portada la cifra " 1 millón de ejercicios " va en amarillo, igual
+   que en Candy Comic (su acento #FFC72C), no en el dorado del tema. */
+:root[data-theme="kawaii"] body[data-view="home"] .home-hero h1 .cifra{color:#FFC72C}
 /* Candy Comic -> modelo "inicio mejorado": barra superior roja, fondo azul
    marino y acentos naranja, verde y dorado, con tipografía normal (sin cómic). */
 :root[data-theme="candy"]{
