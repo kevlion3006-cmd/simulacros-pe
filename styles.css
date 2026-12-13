@@ -1497,42 +1497,54 @@ body[data-view="home"] .sample .letter{border-color:var(--home-letter-line,var(-
   width:38px;height:38px}
 body[data-view="home"] .sample .opts{gap:12px}
 /* Ventana baja (ventana arrastrada a media pantalla, portátil pequeño):
-   el diseño de referencia está calado para 689 px de alto, que es justo
-   donde caben los botones y la tarjeta sin hacer scroll. Por debajo de
-   680 px se reduce el aire, el titular y la tarjeta de muestra para que
-   quepan también; por encima no se toca nada. Va después de las reglas
-   de arriba para que gane igualando especificidad. */
-@media (min-width:901px) and (max-height:680px){
-  body[data-view="home"] .home-hero{padding-top:30px;padding-bottom:30px}
-  body[data-view="home"] .home-hero h1{font-size:clamp(28px,4vw,54px);margin-bottom:16px}
+   el diseño de referencia está calado para 689 px de alto. Por debajo de
+   680 px se recorta SOLO el aire (espaciados y rellenos) para que quepan
+   los botones y la tarjeta: las letras y los elementos se mantienen con
+   las medidas exactas del modelo (titular 64 px, opciones 70 px, botones
+   y tarjetas del carrusel igual). Por encima de 694 px no se toca nada
+   (los 701 px de la foto de referencia quedan intactos).
+   Va después de las reglas de arriba para que gane igualando
+   especificidad. */
+@media (min-width:901px) and (max-height:694px){
+  body[data-view="home"] .home-hero{padding-top:10px;padding-bottom:24px}
+  body[data-view="home"] .home-hero h1{margin-bottom:12px}
   body[data-view="home"] .home-hero .lead{margin-bottom:22px}
-  body[data-view="home"] .hero-unis{margin-bottom:12px}
-  body[data-view="home"] .hero-unis-i{min-height:120px}
-  body[data-view="home"] .hero-actions .btn.lg{padding:16px 30px}
-  body[data-view="home"] .sample{padding:20px 20px 16px}
-  body[data-view="home"] .sample .q-text{font-size:17px;margin:12px 0 8px}
-  body[data-view="home"] .sample .pfn{font-size:17px;margin-top:12px}
-  body[data-view="home"] .sample .opt{min-height:52px;padding:8px 14px}
-  body[data-view="home"] .sample .letter{width:32px;height:32px}
-  body[data-view="home"] .sample .opts{gap:10px}
-}
-/* Ventana muy baja: segundo escalón. Con anchos estrechos el titular y el
-   párrafo se parten en más líneas y la columna crece, así que aquí se
-   reduce también el cuerpo de la letra. */
-@media (min-width:901px) and (max-height:580px){
-  body[data-view="home"] .home-hero{padding-top:22px;padding-bottom:22px}
-  body[data-view="home"] .home-hero h1{font-size:clamp(26px,3.4vw,44px);margin-bottom:12px}
-  body[data-view="home"] .home-hero .lead{font-size:19px;margin-bottom:16px}
   body[data-view="home"] .hero-unis{margin-bottom:8px}
-  body[data-view="home"] .hero-unis-i{min-height:100px}
-  body[data-view="home"] .hero-unis-i img{height:46px}
-  body[data-view="home"] .hero-actions .btn.lg{padding:13px 26px;font-size:17px}
-  body[data-view="home"] .sample{padding:16px 18px 14px}
-  body[data-view="home"] .sample .q-text{font-size:16px;margin:10px 0 6px}
-  body[data-view="home"] .sample .pfn{font-size:16px;margin-top:10px}
-  body[data-view="home"] .sample .opt{min-height:46px;padding:6px 14px}
-  body[data-view="home"] .sample .letter{width:30px;height:30px}
+  body[data-view="home"] .sample{padding:18px 18px 16px}
+  body[data-view="home"] .sample .q-text{margin:12px 0 8px}
+  body[data-view="home"] .sample .pfn{margin-top:10px}
   body[data-view="home"] .sample .opts{gap:8px}
+}
+/* Ventana baja: segundo escalón. Con anchos estrechos el titular y el
+   párrafo se parten en más líneas y la columna crece, así que aquí se
+   afina todavía más el aire y se cede un poco en el cuerpo del titular y
+   la altura de las opciones (56 px y 64 px frente a 64 y 70 del modelo),
+   que es lo mínimo para que quepa sin recortar los botones. */
+@media (min-width:901px) and (max-height:619px){
+  body[data-view="home"] .home-hero{padding-top:8px;padding-bottom:18px}
+  body[data-view="home"] .home-hero h1{font-size:clamp(30px,4.5vw,56px);margin-bottom:10px}
+  body[data-view="home"] .home-hero .lead{margin-bottom:16px}
+  body[data-view="home"] .hero-unis{margin-bottom:6px}
+  body[data-view="home"] .sample{padding:14px 16px 12px}
+  body[data-view="home"] .sample .q-text{margin:8px 0 6px}
+  body[data-view="home"] .sample .pfn{margin-top:8px}
+  body[data-view="home"] .sample .opt{min-height:64px}
+  body[data-view="home"] .sample .opts{gap:6px}
+}
+/* Tercer escalón para ventanas de 560 px (media pantalla pequeña): el aire
+   queda al mínimo y el titular baja a 52 px; las opciones ceden un poco de
+   relleno interno (64 px en vez de 70), que es lo justo para que entren
+   botones y tarjeta sin hacer scroll. */
+@media (min-width:901px) and (max-height:595px){
+  body[data-view="home"] .home-hero{padding-top:2px;padding-bottom:14px}
+  body[data-view="home"] .home-hero h1{font-size:clamp(30px,4.5vw,52px);margin-bottom:4px}
+  body[data-view="home"] .home-hero .lead{margin-bottom:4px;line-height:1.45}
+  body[data-view="home"] .hero-unis{margin-bottom:2px}
+  body[data-view="home"] .sample{padding:8px 14px 8px}
+  body[data-view="home"] .sample .q-text{margin:4px 0 2px}
+  body[data-view="home"] .sample .pfn{margin-top:4px}
+  body[data-view="home"] .sample .opt{padding:12px 14px}
+  body[data-view="home"] .sample .opts{gap:4px}
 }
 /* En pantallas estrechas el salto de línea forzado no cabe: se deja
    que el titular se parte solo. */
