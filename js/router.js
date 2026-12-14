@@ -80,6 +80,15 @@ function dispatch(path) {
   // "planes" no está en la lista: quien elige un plan desde la portada llega a #/planes/periodo
   // sin cuenta y tiene que poder volver a él con el botón Atrás o recargando.
   const needsSession = !['inicio', 'entrar', 'registro', 'planes', 'prueba', 'privacidad', 'terminos'].includes(a);
+  // Acceso libre (ACCESO_LIBRE): las direcciones de planes y de pago no
+  // existen. Antes de nada se limpia la URL, porque el invitado ni siquiera
+  // llega a showPlans (cae en needsSession) y la barra se quedaría mostrando
+  // una ruta de compra que ya no hay.
+  if (typeof ACCESO_LIBRE !== 'undefined' && ACCESO_LIBRE && (a === 'planes' || a === 'pago')) {
+    history.replaceState(null, '', '#/');
+    lastRouted = '/';
+    return meId ? showTab('eval') : showHome();
+  }
   if (!meId && needsSession) return showHome();
   switch (a) {
     case undefined: case '': return showTab('eval');
