@@ -1825,3 +1825,30 @@ dialog.share-dlg{width:min(520px,calc(100% - 24px));text-align:center}
 .boton-iluminado {
   animation: destelloBoton 0.8s ease-out;
 }
+
+
+/* ===== Portada: "Practica por areas" y "Como funciona" lado a lado ===== */
+.home-duo{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:start}
+.home-duo .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* flecha en la esquina de cada tarjeta de area */
+.home-duo .area-card{position:relative}
+.home-duo .area-card::after{content:'→';position:absolute;right:20px;bottom:14px;color:var(--muted);font-size:16px}
+/* iconos cuadrados de colores, uno por area */
+.home-duo .area-card .ico{width:44px;height:44px;border-radius:12px}
+.home-duo .area-card:nth-child(1) .ico{background:#f59e0b;color:#fff}
+.home-duo .area-card:nth-child(2) .ico{background:#3b82f6;color:#fff}
+.home-duo .area-card:nth-child(3) .ico{background:#10b981;color:#fff}
+.home-duo .area-card:nth-child(4) .ico{background:#a855f7;color:#fff}
+/* "Como funciona": pasos en vertical dentro de una tarjeta */
+.steps-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:var(--shadow)}
+.steps-v{grid-template-columns:1fr;gap:20px}
+.steps-v li{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0 0 0 44px}
+.steps-v li::before{left:0;top:0;width:28px;height:28px;font-size:13.5px}
+.steps-v li:not(:last-child)::after{content:'';position:absolute;left:13px;top:34px;bottom:-20px;border-left:2px dashed var(--line)}
+.steps-cta{width:100%;margin-top:6px}
+@media (max-width:900px){
+  .home-duo{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .home-duo .grid{grid-template-columns:1fr}
+}

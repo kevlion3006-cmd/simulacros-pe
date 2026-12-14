@@ -4,8 +4,11 @@
    clase .boton-iluminado (destello CSS de styles.css).
    El botón "Comenzar" no navega a ninguna parte: solo dispara la animación. */
 document.addEventListener("DOMContentLoaded", () => {
-  const btnComenzar = document.getElementById("heroStart");
-  if (!btnComenzar) return;
+  // Botones que disparan las luces: "Comenzar" (#heroStart) y los marcados
+  // con data-luces (p. ej. "Iniciar" en la seccion Como funciona).
+  const botones = [document.getElementById("heroStart"),
+    ...[...document.querySelectorAll("[data-luces]")].filter(b => b.id !== "heroStart")].filter(Boolean);
+  if (!botones.length) return;
 
   // Crear lienzo transparente sobre toda la pantalla
   const canvas = document.createElement("canvas");
@@ -44,7 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
     el.classList.add("boton-iluminado");
   }
 
-  function lanzarLuces() {
+  function lanzarLuces(origenEl) {
     // Se buscan en el momento: el topbar cambia al iniciar sesión
     const btnLogin = document.querySelector('.guest-actions a[href="#/entrar"]');
     const btnRegistro = document.querySelector('.guest-actions a[href="#/registro"]');
@@ -55,9 +58,9 @@ document.addEventListener("DOMContentLoaded", () => {
     ].filter(d => d.el && d.el.offsetParent !== null);
 
     // Sin botones arriba a la vista: solo destello en el propio botón
-    if (!destinos.length) { destello(btnComenzar); return; }
+    if (!destinos.length) { destello(origenEl); return; }
 
-    const origen = obtenerCentro(btnComenzar);
+    const origen = obtenerCentro(origenEl);
 
     destinos.forEach((destino) => {
       destino.pos = obtenerCentro(destino.el);
@@ -141,8 +144,10 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  btnComenzar.addEventListener("click", (e) => {
-    e.preventDefault();
-    lanzarLuces();
+  botones.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      lanzarLuces(btn);
+    });
   });
 });
