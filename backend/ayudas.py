@@ -16,6 +16,14 @@ from planes import (
 )
 
 
+# ACCESO LIBRE (mismo interruptor que en js/core.js): mientras sea True la
+# plataforma es gratuita: cualquier cuenta activa practica sin plan vigente,
+# con todas las universidades y todas las dificultades. Nada se elimina: los
+# planes, los pagos y su administracion siguen intactos. Para volver a cobrar
+# basta con poner False aqui y ACCESO_LIBRE = false en js/core.js.
+ACCESO_LIBRE = True
+
+
 # OJO: unis_elegidas va al final a propósito. Hay lecturas posicionales de
 # esta tupla (tiene_acceso, dificultades_de_usuario, datos_usuario) y
 # consultas que le suman password_hash detrás; si se insertara en medio,
@@ -55,11 +63,17 @@ def iso_utc(valor):
     return str(valor)
 
 
-# Lo que lee el estudiante cuando su plan se acaba. Vive en el backend para que
-# el mensaje sea el mismo venga de donde venga.
+# Lo que lee el estudiante cuando el servidor no le deja practicar. Vive en el
+# backend para que el mensaje sea el mismo venga de donde venga. Con acceso
+# libre lo único que puede fallar es la cuenta desactivada, así que el aviso
+# no menciona planes ni pagos.
 MENSAJE_SIN_ACCESO = (
-    "Se te acabó el tiempo, pero tu progreso sigue aquí. "
-    "Elige un plan y sigue practicando."
+    "Tu cuenta está desactivada. Escríbenos para reactivarla."
+    if ACCESO_LIBRE
+    else (
+        "Se te acabó el tiempo, pero tu progreso sigue aquí. "
+        "Elige un plan y sigue practicando."
+    )
 )
 
 
@@ -97,10 +111,11 @@ def universidades_del_token(authorization: Optional[str]):
 def tiene_acceso(fila) -> bool:
     """True si esa fila de usuarios puede practicar ahora mismo.
 
-    El administrador siempre puede. Los demás necesitan un plan vigente:
-    un pago enviado (aún sin aprobar) NO da acceso, y una cuenta desactivada
-    tampoco. Se comprueba contra el servidor en cada intento, para que dejar
-    la página abierta no sirva para seguir practicando.
+    El administrador siempre puede. Con ACCESO_LIBRE basta con tener la
+    cuenta activa: no se pide plan vigente ni pago aprobado. Sin acceso
+    libre se conserva la regla original: plan vigente (un pago enviado,
+    aun sin aprobar, NO da acceso) y cuenta activa. La comprobacion se
+    hace contra el servidor en cada intento.
     """
     if not fila:
         return False
@@ -108,18 +123,23 @@ def tiene_acceso(fila) -> bool:
         return True
     if fila[6] is False or fila[6] == 0:
         return False
+    if ACCESO_LIBRE:
+        return True
     return bool(fila[4] and fila[5] and fila[5] > utcnow())
 
 
 def dificultades_de_usuario(fila) -> tuple:
     """Dificultades que ese estudiante puede practicar ahora mismo.
 
-    El administrador y las cuentas sin plan vigente (solo llegan hasta aquí
-    para datos públicos) ven todas; el resto, las que abre su nivel.
+    Con ACCESO_LIBRE todas, sin importar el plan. Sin acceso libre: el
+    administrador y las cuentas sin plan vigente (solo llegan hasta aqui
+    para datos publicos) ven todas; el resto, las que abre su nivel.
     """
     if not fila:
         return TODAS_DIFICULTADES
     if fila[3] == "admin":
+        return TODAS_DIFICULTADES
+    if ACCESO_LIBRE:
         return TODAS_DIFICULTADES
     return dificultades_de_plan(fila[4])
 
@@ -133,6 +153,8 @@ def unis_permitidas_de_fila(fila):
     compró antes de existir esta columna no se queda sin acceso.
     """
     if not fila or fila[3] == "admin":
+        return None
+    if ACCESO_LIBRE:
         return None
     limite = limite_unis_de_plan(fila[4])
     if not limite:
@@ -152,6 +174,8 @@ def unis_permitidas_de_fila(fila):
 def unis_permitidas_de_usuario(usuario: dict):
     """Igual que unis_permitidas_de_fila, pero sobre el usuario ya convertido."""
     if not usuario or usuario.get("rol") == "admin":
+        return None
+    if ACCESO_LIBRE:
         return None
     limite = limite_unis_de_plan(usuario.get("plan"))
     if not limite:

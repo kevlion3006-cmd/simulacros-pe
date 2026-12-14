@@ -1,4 +1,18 @@
 /* =====================================================================
+   ACCESO LIBRE (interruptor único)
+
+   Mientras sea true, la plataforma es gratuita: se oculta todo lo que pide
+   un pago (botones y secciones de planes, pantallas #/planes y #/pago,
+   avisos de vencimiento) y cualquier persona con cuenta puede practicar
+   sin plan vigente. Nada se elimina: el código de planes, pagos y
+   administración sigue intacto.
+
+   Para volver a cobrar basta con poner ACCESO_LIBRE = false aquí, en
+   backend/ayudas.py (ACCESO_LIBRE) y en index.html (atributos hidden).
+   ===================================================================== */
+const ACCESO_LIBRE = true;
+
+/* =====================================================================
    ÍCONOS
    ===================================================================== */
 const svg = (d, w = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -66,7 +80,7 @@ const hasPending = u => !!u && DB.payments.some(p => p.userId === u.id && p.stat
    ver unisPermitidas). El servidor es quien aplica el filtro de verdad;
    aquí solo se usa para no enseñar opciones que luego le van a sobrar. */
 const TODAS_DIFS = () => DIFS.map(d => d[0]);
-const permitidasDe = u => (!u || u.rol === 'admin' || !u.plan) ? TODAS_DIFS() : DIFS_PLAN(u.plan);
+const permitidasDe = u => (ACCESO_LIBRE || !u || u.rol === 'admin' || !u.plan) ? TODAS_DIFS() : DIFS_PLAN(u.plan);
 const difPermitida = k => permitidasDe(me()).includes(k);
 
 /* Universidades que este usuario puede practicar.
@@ -76,7 +90,7 @@ const difPermitida = k => permitidasDe(me()).includes(k);
    que compró: aquí solo se aplica la que ya está elegida. El servidor
    hace exactamente el mismo filtro. */
 const unisPermitidas = u => {
-  if (!u || u.rol === 'admin' || !u.plan) return null;
+  if (ACCESO_LIBRE || !u || u.rol === 'admin' || !u.plan) return null;
   const limite = UNIS_PLAN(u.plan);
   if (limite == null) return null;
   const elegidas = (u.unisElegidas || []).map(x => String(x).toUpperCase()).filter(Boolean);
@@ -150,6 +164,13 @@ const MENSAJE_SIN_ACCESO = 'Se te acabó el tiempo, pero tu progreso sigue aquí
 // El servidor ya respondió "sin acceso": se lleva a la pantalla de planes.
 // (El aviso central vive en api.js, dentro de apiCrearIntento.)
 function irAPlanesVencidos() {
+  // Acceso libre: no existe la pantalla de planes. Si el servidor igual
+  // rechazó (p. ej. cuenta desactivada), solo se avisa, sin navegar.
+  if (ACCESO_LIBRE) {
+    const m = 'Tu cuenta no puede practicar en este momento. Escríbenos para revisarla.';
+    toast(m); announce(m);
+    return;
+  }
   toast(MENSAJE_SIN_ACCESO);
   announce(MENSAJE_SIN_ACCESO);
   if (['plans', 'pay'].includes(document.body.dataset.view)) return;
@@ -163,6 +184,7 @@ const REVISION_ACCESO_MS = 30000;
 const ESPERA_PAGO_MS = 20000;
 
 function iniciarVigilanciaAcceso() {
+  if (ACCESO_LIBRE) return;      // nadie vence: todos practican sin plan
   if (iniciarVigilanciaAcceso.activo) return;
   iniciarVigilanciaAcceso.activo = true;
   setInterval(() => {
@@ -178,6 +200,7 @@ function iniciarVigilanciaAcceso() {
 // aprueben la compra, se consulta al servidor cada 20 s. Así, en cuanto el
 // administrador aprueba, entra sola y sigue practicando (sin recargar a mano).
 function vigilarPagoAprobado() {
+  if (ACCESO_LIBRE) return;      // no hay pagos que esperar
   clearInterval(vigilarPagoAprobado.reloj);
   vigilarPagoAprobado.reloj = setInterval(async () => {
     if (!me() || me().rol === 'admin') return pararVigilanciaPago();

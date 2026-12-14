@@ -97,7 +97,7 @@
     <div class="wrap home-hero-in">
       <div>
         <h1>Practica para tu<br class="br-lg">examen de admisión con <span class="cifra">" 1 millón de ejercicios "</span></h1>
-        <p class="lead">Simulacros cronometrados, resultados detallados y prácticas por áreas con 1 millón de ejercicios. Desde S/ 1 por día.</p>
+        <p class="lead">Simulacros cronometrados, resultados detallados y prácticas por áreas con 1 millón de ejercicios. Sin planes ni pagos.</p>
         <div class="hero-unis">
           <p class="hero-unis-t">Simulacros disponibles para:</p>
           <div class="hero-unis-carr">
@@ -117,7 +117,7 @@
         </div>
         <div class="hero-actions">
           <button class="btn lg" type="button" data-trial>Prueba gratis</button>
-          <button class="btn ghost lg" type="button" data-scroll="homePlansSection">Ver planes</button>
+          <button class="btn ghost lg" type="button" data-scroll="homePlansSection" hidden>Ver planes</button>
         </div>
       </div>
       <div id="homeSample"></div>
@@ -132,13 +132,13 @@
   <section class="wrap home-sec" aria-labelledby="homeStepsTitle">
     <h2 id="homeStepsTitle">Cómo funciona</h2>
     <ol class="steps">
-      <li><b>Elige tu plan</b><span>Por un día, una semana, un mes o un año. En Meta Fija practicas 1 universidad, en Multiversidad hasta 3 y en Acceso Total todas. Pagas con Yape.</span></li>
+      <li><b>Crea tu cuenta gratis</b><span>Solo tu correo y una contraseña. Enseguida puedes practicar: sin tarjetas, sin Yape y sin planes.</span></li>
       <li><b>Rinde simulacros o practica</b><span>Con cronómetro como el examen real, o sin tiempo y con la respuesta al instante.</span></li>
       <li><b>Mira tus resultados</b><span>Ves tu puntaje, en qué áreas fallas y cómo evolucionas.</span></li>
     </ol>
   </section>
 
-  <section class="wrap home-sec" id="homePlansSection" aria-labelledby="homePlansTitle">
+  <section class="wrap home-sec" id="homePlansSection" aria-labelledby="homePlansTitle" hidden>
     <h2 id="homePlansTitle">Planes</h2>
     <div class="prows" id="homePlans"></div>
     <ul class="incl">
@@ -155,9 +155,10 @@
   <section class="wrap home-sec faq" aria-labelledby="homeFaqTitle">
     <h2 id="homeFaqTitle">Preguntas frecuentes</h2>
     <details><summary>¿Es una plataforma oficial de alguna universidad?</summary><p>No. Simulacros PE es una plataforma independiente de preparación. No está afiliada a ninguna universidad ni entidad del gobierno.</p></details>
-    <details><summary>¿Qué niveles de acceso hay?</summary><p>Tres: <strong>Meta Fija</strong>, con 1 sola universidad a elección; <strong>Multiversidad</strong>, con hasta 3 universidades; y <strong>Acceso Total</strong>, con todas las universidades sin límite. Los 3 incluyen las 3 dificultades de preguntas (fácil, intermedio y difícil) y las 3 modalidades de examen (estándar, personalizado y en grupo). Primero eliges el periodo (día, semana, mes o año) y después el nivel; al pagar eliges las universidades que quieres practicar.</p></details>
-    <details><summary>¿Cómo pago?</summary><p>Con Yape. Pagas el monto exacto de tu plan, ingresas el número de operación y revisamos tu pago para activar tu acceso.</p></details>
-    <details><summary>¿Puedo cambiar de plan?</summary><p>Sí. Cuando termine tu plan puedes elegir otro. Si compras uno nuevo mientras tienes acceso, el tiempo se suma.</p></details>
+    <details hidden><summary>¿Qué niveles de acceso hay?</summary><p>Tres: <strong>Meta Fija</strong>, con 1 sola universidad a elección; <strong>Multiversidad</strong>, con hasta 3 universidades; y <strong>Acceso Total</strong>, con todas las universidades sin límite. Los 3 incluyen las 3 dificultades de preguntas (fácil, intermedio y difícil) y las 3 modalidades de examen (estándar, personalizado y en grupo). Primero eliges el periodo (día, semana, mes o año) y después el nivel; al pagar eliges las universidades que quieres practicar.</p></details>
+    <details hidden><summary>¿Cómo pago?</summary><p>Con Yape. Pagas el monto exacto de tu plan, ingresas el número de operación y revisamos tu pago para activar tu acceso.</p></details>
+    <details hidden><summary>¿Puedo cambiar de plan?</summary><p>Sí. Cuando termine tu plan puedes elegir otro. Si compras uno nuevo mientras tienes acceso, el tiempo se suma.</p></details>
+    <details><summary>¿Es gratis?</summary><p>Sí. Crear tu cuenta y practicar no cuesta nada: no pedimos tarjetas ni pagos por Yape.</p></details>
     <details><summary>¿Qué es el modo práctica?</summary><p>Un modo sin cronómetro donde ves la respuesta correcta y el sustento apenas respondes cada pregunta.</p></details>
   </section>
 
@@ -291,7 +292,7 @@
       <ul class="feat">
         <li><span class="tick" data-ic="check"></span>Simulacros cronometrados como el examen real</li>
         <li><span class="tick" data-ic="check"></span>Resultados e historial detallado</li>
-        <li><span class="tick" data-ic="check"></span>Planes desde S/ 1 por día</li>
+        <li><span class="tick" data-ic="check"></span>Acceso gratuito a todos los simulacros</li>
       </ul>
       <p class="areas-title">Practica por áreas</p>
       <ul class="areas" id="authAreas"></ul>
@@ -834,7 +835,7 @@
     <div class="field">
       <label for="pRef">Tu código de referido</label>
       <div class="coupon-in"><input class="input" id="pRef" readonly autocomplete="off" spellcheck="false"><button class="btn line" type="button" id="pCopy">Copiar código</button></div>
-      <p class="hint">Compártelo con un amigo: ganas días de acceso solo cuando su compra sea el plan Mensual y lo apruebes. Los pagos diarios o semanales no generan el bono.</p>
+      <p class="hint" hidden>Compártelo con un amigo: ganas días de acceso solo cuando su compra sea el plan Mensual y lo apruebes. Los pagos diarios o semanales no generan el bono.</p>
     </div>
     <div class="field">
       <span class="lbl">Cambiar contraseña <span class="muted">(opcional)</span></span>
@@ -863,7 +864,7 @@
     <div class="dlg-title" id="groupTitle">Rendir en grupo</div>
     <p><strong id="groupExam"></strong></p>
     <p class="hint" id="groupSel" hidden></p>
-    <p style="margin-top:8px">Todos los que entren con el mismo código rinden exactamente el mismo examen: mismas preguntas, en el mismo orden y con las alternativas en el mismo orden. Cada persona necesita su propia cuenta con plan activo.</p>
+    <p style="margin-top:8px">Todos los que entren con el mismo código rinden exactamente el mismo examen: mismas preguntas, en el mismo orden y con las alternativas en el mismo orden. Cada persona necesita su propia cuenta.</p>
     <div class="field" style="margin-top:16px">
       <label for="groupCode">Código del grupo</label>
       <div class="coupon-in"><input class="input" id="groupCode" maxlength="12" placeholder="Ej. K7M2QX" autocomplete="off" spellcheck="false"><button class="btn line" type="button" id="groupGen">Generar</button></div>

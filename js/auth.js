@@ -6,9 +6,9 @@ let authMode = 'register';
 function renderAuth() {
   const reg = authMode === 'register';
   $('#authHead').textContent = reg ? 'Crea tu cuenta y empieza a practicar hoy.' : 'Sigue practicando donde lo dejaste.';
-  $('#authLead').textContent = reg ? 'Regístrate en un minuto y elige el plan que más te convenga: día, semana, mes o año.' : 'Tus resultados y tu historial te están esperando.';
+  $('#authLead').textContent = reg ? 'Regístrate en un minuto y empieza a practicar gratis: sin tarjetas ni pagos.' : 'Tus resultados y tu historial te están esperando.';
   $('#authTitle').textContent = reg ? 'Crea tu cuenta' : 'Inicia sesión';
-  $('#authSub').textContent = reg ? 'Regístrate para elegir tu plan y empezar a practicar.' : 'Entra para continuar con tus simulacros.';
+  $('#authSub').textContent = reg ? 'Regístrate para empezar a practicar.' : 'Entra para continuar con tus simulacros.';
   pintarPlanAuth();
   $('#fgName').hidden = !reg; $('#fgConfirm').hidden = !reg; $('#fgTerms').hidden = !reg; $('#fgGoal').hidden = !reg;
   $('#forgotRow').hidden = reg;
@@ -31,7 +31,7 @@ function showAuth(mode) {
 function pintarPlanAuth() {
   const el = $('#authPlan');
   if (!el) return;
-  const p = planElegido ? plan(planSel) : null;
+  const p = planElegido && !ACCESO_LIBRE ? plan(planSel) : null;
   if (!p) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
   el.innerHTML = `Plan elegido: <b>${esc(p.name)}</b> · ${money(montoDe(planSel))} por ${esc(p.text.toLowerCase().replace('acceso por ', ''))}
@@ -74,6 +74,8 @@ function afterLogin(u) {
   // El administrador entra directo a su panel (no necesita plan): todas sus
   // herramientas quedan a un clic desde la barra superior.
   if (u && u.rol === 'admin') return showAdmin();
+  // Acceso libre: sin planes ni pagos, siempre al panel.
+  if (ACCESO_LIBRE) return showDash();
   if (accessState(u) === 'active' || hasPending(u)) return showDash();
   // Si vino eligiendo un plan, lo paga en el acto; si no, empieza a elegir.
   if (planElegido) return showPay();
@@ -353,7 +355,18 @@ function syncPlanCta() {
         .filter(Boolean).join(' · ');
 }
 
+/* Acceso libre: las pantallas de planes (#/planes) y de pago (#/pago) quedan
+   ocultas. Quien llegue por una dirección vieja, por un botón que quede en
+   el DOM o porque su plan venció entra a la app normal. El código de planes
+   sigue intacto: con ACCESO_LIBRE en false vuelve a usarse. */
+function irAEntradaLibre() {
+  const a = currentPath().split('/')[1];
+  if (a === 'planes' || a === 'pago') { history.replaceState(null, '', '#/'); lastRouted = '/'; }
+  if (me()) showDash(); else showHome();
+}
+
 function showPlans(periodo) {
+  if (ACCESO_LIBRE) return irAEntradaLibre();
   /* Quien ya eligió un plan, o que ya tiene uno y vino a renovarlo, entra
      directo al paso 2 con su periodo: es exactamente lo que vino a hacer. */
   const propio = me() ? periodoDePlan(me().plan) : null;
@@ -470,6 +483,7 @@ $('#payUnisList').addEventListener('click', e => {
 });
 
 function showPay() {
+  if (ACCESO_LIBRE) return irAEntradaLibre();
   const p = plan(planSel), amount = priceOf(planSel);
   $('#payPlan').textContent = p.name;
   $('#payDur').textContent = ' · ' + p.text.toLowerCase().replace('acceso por ', '') + ' de acceso';

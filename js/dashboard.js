@@ -19,7 +19,13 @@ function renderHero() {
   // cambia sola en cada cambio de pantalla y también tras terminar un simulacro.
   pintarMascota(u, st, w);
   let pill, title, text, actions;
-  if (st === 'active') {
+  if (ACCESO_LIBRE) {
+    // Acceso libre: sin planes ni pagos, todos practican desde ya.
+    pill = u.rol === 'admin' ? 'Administrador' : 'Acceso libre';
+    title = `Hola, ${first}. Practica como en el examen real.`;
+    text = w >= WEEKLY_GOAL ? 'Cumpliste tu meta semanal. Sigue practicando para mantener el ritmo.' : `Vas ${w} de ${WEEKLY_GOAL} simulacros de tu meta de esta semana. ${WEEKLY_GOAL - w === 1 ? 'Uno más y lo cumples.' : 'Cada simulacro cuenta.'}`;
+    actions = '<button class="btn" type="button" data-start="quick">Iniciar simulacro<span class="largo"> rápido</span></button><button class="btn ghost" type="button" data-goto="res"><span class="largo">Ver mis</span> Resultados</button>';
+  } else if (st === 'active') {
     const def = u.plan ? plan(u.plan) : null;
     pill = def ? `Plan ${def.name}: te quedan ${fmtRemain(u.until - new Date())}` : 'Administrador';
     title = `Hola, ${first}. Practica como en el examen real.`;
@@ -57,7 +63,7 @@ function renderHero() {
   // Aviso de vencimiento cercano (solo planes con vencimiento real; el admin no tiene plan)
   const ex = $('#expiry'), remaining = st === 'active' && u.until ? u.until - new Date() : NaN;
   const limit = periodoDePlan(u.plan) === 'dia' ? 3 * 36e5 : 24 * 36e5;
-  ex.hidden = !(st === 'active' && remaining <= limit);
+  ex.hidden = ACCESO_LIBRE || !(st === 'active' && remaining <= limit);
   if (!ex.hidden) { const def = u.plan ? plan(u.plan) : null; ex.innerHTML = `<span class="notice-ico">${ICON.bell}</span><span>Tu plan ${def ? def.name : 'actual'} vence en ${fmtRemain(remaining)}. Renuévalo para no perder el ritmo.</span><button class="btn sm" type="button" data-plans>Renovar</button>`; }
 
   $('#ringBar').style.strokeDashoffset = 263.9 * (1 - shown / WEEKLY_GOAL);
@@ -146,9 +152,15 @@ function renderReco() {
 function renderRef() {
   const u = me(), friends = DB.users.filter(x => x.referredBy === u.id).length, days = DB.settings.referralDays;
   const msg = encodeURIComponent(`Practica para tu examen de admisión en Simulacros PE. Usa mi código ${u.refCode} al registrarte. ${location.origin}`);
+  const amigos = friends ? `Ya se unieron ${friends} ${friends === 1 ? 'amigo' : 'amigos'} con tu código.` : '';
+  // Acceso libre: sin compra no hay bono que prometer, la invitación queda en
+  // compartir el código. (Con ACCESO_LIBRE en false vuelve el texto de bono.)
+  const texto = ACCESO_LIBRE
+    ? `Invita a tus amigos a practicar juntos. ${amigos}`
+    : `Cuando tu amigo compre el <strong>plan Mensual</strong> y lo aprobemos, ganas ${days} ${days === 1 ? 'día' : 'días'} de acceso. Solo aplica con pagos mensuales: los diarios o semanales no dan bono. ${amigos}`;
   $('#refCard').innerHTML = `<span class="reco-ico">${ICON.gift}</span>
     <div><h3>Invita a un amigo</h3>
-    <p>Cuando tu amigo compre el <strong>plan Mensual</strong> y lo aprobemos, ganas ${days} ${days === 1 ? 'día' : 'días'} de acceso. Solo aplica con pagos mensuales: los diarios o semanales no dan bono. ${friends ? `Ya se unieron ${friends} ${friends === 1 ? 'amigo' : 'amigos'} con tu código.` : ''}</p>
+    <p>${texto}</p>
     <p class="ref-code">Tu código: <code>${esc(u.refCode)}</code></p></div>
     <div class="ref-actions"><button class="btn line sm" type="button" data-copy="${esc(u.refCode)}">Copiar código</button><a class="btn sm" href="https://wa.me/?text=${msg}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
 }
@@ -536,6 +548,7 @@ function renderDash() {
 }
 
 function requireAccess() {
+  if (ACCESO_LIBRE) return true;   // entrada libre: nadie necesita plan
   const u = me();
   if (accessState(u) === 'active') return true;
   if (hasPending(u)) { toast('Tu pago sigue en revisión. Activaremos tu acceso apenas lo confirmemos.'); return false; }

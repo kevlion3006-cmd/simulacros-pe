@@ -310,9 +310,9 @@ function openProfile() {
   $('#pName').textContent = u.name;
   $('#pEmail').textContent = u.email || '';
   // Plan vigente y universidades compradas (solo lectura: se cambian al
-  // comprar o renovar el plan).
+  // comprar o renovar el plan). Con acceso libre no se muestra nada.
   const def = u.plan ? plan(u.plan) : null;
-  $('#pPlanField').hidden = !def;
+  $('#pPlanField').hidden = ACCESO_LIBRE || !def;
   if (def) {
     const unis = (u.unisElegidas || []).join(', ');
     $('#pPlanInfo').textContent = [
