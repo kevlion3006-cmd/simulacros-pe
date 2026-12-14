@@ -1452,6 +1452,11 @@ body[data-view="home"] .hero-unis-nav{border-color:var(--home-nav-line,var(--lin
    se conservan las medidas originales para que el héroe no crezca. */
 @media (min-width:901px){
   body[data-view="home"] .home-hero-in{grid-template-columns:1.26fr 1fr;align-items:start}
+  /* Titular del modelo: 4.5vw es el umbral exacto donde el titular sigue
+     partido en el mismo número de líneas que el diseño de referencia;
+     por encima (5vw) se añade una línea de66 px en ventanas de 1100-1400
+     px y los botones quedan fuera de la pantalla. En pantallas de 1422 px
+     en adelante llega al tope de 64 px, igual que la foto 1. */
   body[data-view="home"] .home-hero h1{font-size:clamp(30px,4.5vw,64px);line-height:1.02;
     margin:0 0 26px}
   body[data-view="home"] .home-hero .lead{font-size:22px;margin:0 0 39px}
@@ -1460,12 +1465,27 @@ body[data-view="home"] .hero-unis-nav{border-color:var(--home-nav-line,var(--lin
   body[data-view="home"] .hero-unis-carr{gap:22px}
   body[data-view="home"] .hero-unis-pista{gap:14px}
   body[data-view="home"] .hero-unis-nav{width:34px;height:34px;font-size:22px}
-  body[data-view="home"] .hero-unis-i{width:106px;min-height:136px;gap:11px}
+  /* Tarjetas enteras en la pista: el ancho se calcula para que quepa un
+     número exacto de tarjetas visibles (--vis) y ninguna quede cortada
+     por la mitad. El "16 px" son los márgenes laterales de la primera y
+     la última tarjeta y el "14 px" el hueco entre tarjetas. */
+  body[data-view="home"] .hero-unis-pista{--vis:3}
+  body[data-view="home"] .hero-unis-i{width:calc((100% - 16px - 14px*(var(--vis) - 1))/var(--vis));
+    min-height:136px;gap:11px}
   body[data-view="home"] .hero-unis-i img{height:56px}
   body[data-view="home"] .hero-unis-i b{font-size:14px}
   /* Botones del héroe: centrados bajo el bloque de texto, como el diseño */
   body[data-view="home"] .hero-actions{justify-content:center;gap:13px}
   body[data-view="home"] .hero-actions .btn.lg{padding:19px 32px;font-size:19px;border-radius:12px}
+}
+/* Más tarjetas enteras según el ancho de la ventana: 3 de base, 4 a partir
+   de 1040 px y 5 a partir de 1300 px (el ancho de la pista crece casi en
+   paralelo al de la ventana). Así ninguna tarjeta se corta a la mitad. */
+@media (min-width:1040px){
+  body[data-view="home"] .hero-unis-pista{--vis:4}
+}
+@media (min-width:1300px){
+  body[data-view="home"] .hero-unis-pista{--vis:5}
 }
 /* Barra superior: mismo ancho que el héroe y botones del tamaño del diseño */
 body[data-view="home"] .topbar .wrap{max-width:1400px}
@@ -1496,6 +1516,22 @@ body[data-view="home"] .sample .opt{background:var(--home-opt,var(--surface));
 body[data-view="home"] .sample .letter{border-color:var(--home-letter-line,var(--line));color:var(--text);
   width:38px;height:38px}
 body[data-view="home"] .sample .opts{gap:12px}
+/* Ventana de altura intermedia (695 a 830 px: portátil con la ventana a
+   media altura o zoom al 90 %): mismos tamaños que el modelo, pero se
+   recorta el aire (espaciados) para que botones y tarjeta no queden
+   pegados al borde inferior. Va ANTES de los escalones de más abajo para
+   que ellos ganen por orden cuando la ventana baje de 694 px. */
+@media (min-width:901px) and (max-height:830px){
+  body[data-view="home"] .home-hero{padding-top:18px;padding-bottom:44px}
+  body[data-view="home"] .home-hero h1{margin-bottom:20px}
+  body[data-view="home"] .home-hero .lead{margin-bottom:30px}
+  body[data-view="home"] .hero-unis{margin-bottom:12px}
+  body[data-view="home"] .hero-unis-t{margin-bottom:3px}
+  body[data-view="home"] .sample{padding:24px 22px 20px}
+  body[data-view="home"] .sample .q-text{margin:16px 0 10px}
+  body[data-view="home"] .sample .pfn{margin-top:14px}
+  body[data-view="home"] .sample .opts{gap:10px}
+}
 /* Ventana baja (ventana arrastrada a media pantalla, portátil pequeño):
    el diseño de referencia está calado para 689 px de alto. Por debajo de
    680 px se recorta SOLO el aire (espaciados y rellenos) para que quepan
@@ -1510,7 +1546,8 @@ body[data-view="home"] .sample .opts{gap:12px}
   body[data-view="home"] .home-hero h1{margin-bottom:12px}
   body[data-view="home"] .home-hero .lead{margin-bottom:22px}
   body[data-view="home"] .hero-unis{margin-bottom:8px}
-  body[data-view="home"] .sample{padding:18px 18px 16px}
+  body[data-view="home"] .hero-unis-t{margin-bottom:3px}
+  body[data-view="home"] .sample{padding:18px 18px 14px}
   body[data-view="home"] .sample .q-text{margin:12px 0 8px}
   body[data-view="home"] .sample .pfn{margin-top:10px}
   body[data-view="home"] .sample .opts{gap:8px}
@@ -1521,11 +1558,12 @@ body[data-view="home"] .sample .opts{gap:12px}
    la altura de las opciones (56 px y 64 px frente a 64 y 70 del modelo),
    que es lo mínimo para que quepa sin recortar los botones. */
 @media (min-width:901px) and (max-height:619px){
-  body[data-view="home"] .home-hero{padding-top:8px;padding-bottom:18px}
-  body[data-view="home"] .home-hero h1{font-size:clamp(30px,4.5vw,56px);margin-bottom:10px}
-  body[data-view="home"] .home-hero .lead{margin-bottom:16px}
-  body[data-view="home"] .hero-unis{margin-bottom:6px}
-  body[data-view="home"] .sample{padding:14px 16px 12px}
+  body[data-view="home"] .home-hero{padding-top:2px;padding-bottom:16px}
+  body[data-view="home"] .home-hero h1{font-size:clamp(30px,4.5vw,56px);margin-bottom:4px}
+  body[data-view="home"] .home-hero .lead{margin-bottom:8px}
+  body[data-view="home"] .hero-unis{margin-bottom:2px}
+  body[data-view="home"] .hero-unis-t{margin-bottom:3px}
+  body[data-view="home"] .sample{padding:14px 16px 10px}
   body[data-view="home"] .sample .q-text{margin:8px 0 6px}
   body[data-view="home"] .sample .pfn{margin-top:8px}
   body[data-view="home"] .sample .opt{min-height:64px}
@@ -1536,10 +1574,12 @@ body[data-view="home"] .sample .opts{gap:12px}
    relleno interno (64 px en vez de 70), que es lo justo para que entren
    botones y tarjeta sin hacer scroll. */
 @media (min-width:901px) and (max-height:595px){
-  body[data-view="home"] .home-hero{padding-top:2px;padding-bottom:14px}
-  body[data-view="home"] .home-hero h1{font-size:clamp(30px,4.5vw,52px);margin-bottom:4px}
-  body[data-view="home"] .home-hero .lead{margin-bottom:4px;line-height:1.45}
-  body[data-view="home"] .hero-unis{margin-bottom:2px}
+  body[data-view="home"] .home-hero{padding-top:0;padding-bottom:14px}
+  body[data-view="home"] .home-hero h1{font-size:clamp(30px,4.5vw,52px);margin-bottom:2px}
+  body[data-view="home"] .home-hero .lead{margin-bottom:2px;line-height:1.45}
+  body[data-view="home"] .hero-unis{margin-bottom:0}
+  body[data-view="home"] .hero-unis-t{margin-bottom:2px}
+  body[data-view="home"] .hero-unis-i{min-height:124px}
   body[data-view="home"] .sample{padding:8px 14px 8px}
   body[data-view="home"] .sample .q-text{margin:4px 0 2px}
   body[data-view="home"] .sample .pfn{margin-top:4px}
