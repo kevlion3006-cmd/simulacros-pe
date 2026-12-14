@@ -473,3 +473,30 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !me()) return;
   refrescarAcceso().then(u => { if (u && document.body.dataset.view === 'dash') renderDash(); });
 });
+
+/* Portada: las tarjetas de areas muestran los temas que abarca cada una,
+   en vez del numero de preguntas. El conteo vive en js/home.js (archivo que
+   no se modifica): aqui solo se reescribe el texto despues de que home.js
+   pinta las tarjetas, envolviendo renderHome. */
+const TEMAS_POR_AREA = {
+  'Aptitud Académica': 'Razonamiento Matemático y Razonamiento Verbal',
+  'Matemáticas': 'Aritmética, Álgebra, Geometría y Trigonometría',
+  'Ciencias': 'Física, Química y Biología',
+  'Humanidades': 'Lenguaje, Literatura, Historia, Geografía y más'
+};
+function pintarTemasAreas() {
+  document.querySelectorAll('#homeAreas .area-card').forEach(card => {
+    const nombre = card.querySelector('h3');
+    const texto = card.querySelector('.uni');
+    const temas = nombre && TEMAS_POR_AREA[nombre.textContent.trim()];
+    if (texto && temas) texto.textContent = temas;
+  });
+}
+if (typeof renderHome === 'function') {
+  const renderHomeOriginal = renderHome;
+  window.renderHome = function () {
+    const resultado = renderHomeOriginal.apply(this, arguments);
+    pintarTemasAreas();
+    return resultado;
+  };
+}
