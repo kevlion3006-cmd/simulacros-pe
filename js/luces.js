@@ -71,7 +71,7 @@ document.addEventListener("DOMContentLoaded", () => {
           targetEl: destino.el,
           color: destino.color,
           progreso: 0,
-          velocidad: 0.02 + Math.random() * 0.015,
+          velocidad: 0.012 + Math.random() * 0.010,
           curvaX: (Math.random() - 0.5) * 180,
           curvaY: -50 - Math.random() * 100,
           radio: 2.5 + Math.random() * 2.5,
