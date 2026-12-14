@@ -1,10 +1,10 @@
 /* Service worker: permite instalar la app y abrirla aunque no haya internet.
    Sube el número de versión (CACHE) cada vez que cambies los archivos. */
-const CACHE = 'spe-v45';
+const CACHE = 'spe-v46';
 const SHELL = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/core.js', 'js/math.js', 'js/data.js', 'js/api.js', 'js/router.js', 'js/auth.js', 'js/dashboard.js', 'js/insights.js',
-  'js/home.js', 'js/exam.js', 'js/results.js', 'js/images.js', 'js/admin.js', 'js/mascotas.js', 'js/main.js',
+  'js/home.js', 'js/exam.js', 'js/results.js', 'js/images.js', 'js/admin.js', 'js/mascotas.js', 'js/main.js', 'js/luces.js',
   // El búho en WebP: si el estudiante abre la app sin internet, igual lo ve.
   'mascotas/buho.webp'
 ];
