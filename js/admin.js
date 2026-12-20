@@ -20,7 +20,12 @@ async function showAdmin(tab) {
   $$('.admin-nav button').forEach(b => b.setAttribute('aria-current', String(b.dataset.admin === adminTab)));
   if (enServidor()) {
     try { await hidratarAdmin(); }
-    catch (e) { if (!e.red) toast('No se pudo cargar el panel: ' + e.message); }
+    catch (e) {
+      // Antes un error de red/timeout se tragaba en silencio y el panel se
+      // pintaba igual con los datos demo de data.js: parecía que el banco
+      // tenía 25 preguntas y no había ninguna señal de fallo.
+      toast(e.red ? e.message : 'No se pudo cargar el panel: ' + e.message);
+    }
   }
   renderAdmin();
 }
@@ -34,7 +39,7 @@ async function hidratarAdmin() {
     apiAdmin('/reportes'),
     apiAdmin('/cupones'),
     apiAdmin('/auditoria'),
-    apiAdmin('/preguntas'),
+    apiAdmin('/preguntas', 'GET', undefined, 60000),
     net('/examenes'),
     net('/universidades'),
   ]);

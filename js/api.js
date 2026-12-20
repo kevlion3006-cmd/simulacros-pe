@@ -424,8 +424,8 @@ function apiEvento(accion, detalle) {
 
 /* ===================== admin ===================== */
 
-async function apiAdmin(ruta, method = 'GET', body = undefined) {
-  return net('/admin' + ruta, { method, body, auth: true });
+async function apiAdmin(ruta, method = 'GET', body = undefined, timeout = 8000) {
+  return net('/admin' + ruta, { method, body, auth: true, timeout });
 }
 
 /* ===================== arranque ===================== */

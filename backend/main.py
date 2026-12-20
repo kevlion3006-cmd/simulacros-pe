@@ -733,13 +733,21 @@ def obtener_preguntas_gratuitas():
                 ORDER BY id;
             """)
             filas = cursor.fetchall()
+            # Una sola lectura de alternativas para toda la página (antes: una
+            # consulta por pregunta, N+1). Mismo motivo que listar_preguntas.
+            cursor.execute("""
+                SELECT pregunta_id, id, texto
+                FROM alternativas
+                ORDER BY pregunta_id, orden, id;
+            """)
+            alternativas_de = {}
+            for pid_alt, alt_id, alt_texto in cursor.fetchall():
+                alternativas_de.setdefault(pid_alt, []).append(
+                    (alt_id, alt_texto)
+                )
             resultado = []
             for fila in filas:
-                cursor.execute(
-                    "SELECT id, texto FROM alternativas WHERE pregunta_id = %s ORDER BY orden, id;",
-                    (fila[0],),
-                )
-                alternativas = cursor.fetchall()
+                alternativas = alternativas_de.get(fila[0], [])
                 resultado.append({
                     "id": fila[0], "area": fila[1], "curso": fila[2],
                     "tema": fila[3], "dificultad": fila[4], "texto": fila[5],

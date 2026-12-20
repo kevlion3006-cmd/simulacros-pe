@@ -970,15 +970,24 @@ def listar_preguntas(_: dict = Depends(admin_actual)):
             """)
             filas = cursor.fetchall()
 
+            # UNA sola lectura de alternativas para todo el banco. Antes se
+            # consultaba una pregunta a la vez (N+1): con 3878 preguntas eran
+            # 3879 consultas y el endpoint tardaba ~46 s, más que los 8 s del
+            # timeout del panel (js/api.js), que así caía en la demo en silencio.
+            cursor.execute("""
+                SELECT pregunta_id, texto, es_correcta
+                FROM alternativas
+                ORDER BY pregunta_id, orden, id;
+            """)
+            alternativas_de = {}
+            for pid_alt, texto_alt, es_ok in cursor.fetchall():
+                alternativas_de.setdefault(pid_alt, []).append(
+                    (texto_alt, es_ok)
+                )
+
             resultado = []
             for fila in filas:
-                cursor.execute("""
-                    SELECT texto, es_correcta
-                    FROM alternativas
-                    WHERE pregunta_id = %s
-                    ORDER BY orden, id;
-                """, (fila[0],))
-                alternativas = cursor.fetchall()
+                alternativas = alternativas_de.get(fila[0], [])
                 correcta = next(
                     (i for i, a in enumerate(alternativas) if a[1]), None
                 )
