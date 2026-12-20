@@ -4,6 +4,9 @@
 const ADMIN_TABS = ['resumen', 'pagos', 'usuarios', 'preguntas', 'examenes', 'reportes', 'cupones', 'actividad'];
 let adminTab = 'resumen', payView = 'pending', uQuery = '', repView = 'open';
 const qFilter = {text:'', area:'all', dif:'all', curso:'all', tema:'all', uni:'all'};
+// Filas de la tabla pintadas a la vez. El banco ya no tiene tope de storage,
+// pero el DOM sí: con 20.000 filas el navegador se congela al repintar.
+let qVisibles = 200;
 
 // Registro de quién hizo cada cambio. En producción lo guarda el servidor (tabla audit_log).
 const audit = (action, detail) => DB.audit.unshift({at:new Date(), who:'Admin', action, detail});
@@ -30,6 +33,25 @@ async function showAdmin(tab) {
   renderAdmin();
 }
 
+// El banco se pide por ventanas de 500. Con todas las preguntas en una sola
+// petición la respuesta crece sin límite (2,1 MB a 3878) y acabaría superando
+// el timeout de net(); además el panel no se puede pintar hasta el final.
+const PREG_POR_LOTE = 500;
+async function cargarPreguntasPaginadas() {
+  const todas = [];
+  for (let desde = 0; ; desde += PREG_POR_LOTE) {
+    const lote = await apiAdmin(`/preguntas?desde=${desde}&limite=${PREG_POR_LOTE}`,
+                                'GET', undefined, 15000);
+    if (!Array.isArray(lote)) throw new Error('Respuesta inesperada del servidor');
+    todas.push(...lote);
+    // Corta si el lote viene corto (fin del banco) o si el servidor ignora la
+    // paginación y devuelve todo: en ese caso ya lo tenemos completo.
+    if (lote.length !== PREG_POR_LOTE) break;
+    if (todas.length > 200000) break;
+  }
+  return todas;
+}
+
 // Con servidor: trae todos los datos del panel y los vuelca sobre DB.*
 // (las vistas siguen leyendo DB.* como siempre; si falla, quedan los de la demo)
 async function hidratarAdmin() {
@@ -39,7 +61,7 @@ async function hidratarAdmin() {
     apiAdmin('/reportes'),
     apiAdmin('/cupones'),
     apiAdmin('/auditoria'),
-    apiAdmin('/preguntas', 'GET', undefined, 60000),
+    cargarPreguntasPaginadas(),
     net('/examenes'),
     net('/universidades'),
   ]);
@@ -339,6 +361,7 @@ $('#gOk').onclick = async () => {
 const suggestDif = s => s && s.n >= 10 ? (s.ok / s.n >= 0.85 ? 'facil' : s.ok / s.n >= 0.5 ? 'intermedio' : 'dificil') : null;
 
 function renderQuestions() {
+  qVisibles = 200;
   const cursos = [...new Set(DB.questions.map(q => q.curso).filter(Boolean))].sort();
   const temas = [...new Set(DB.questions.map(q => q.tema).filter(Boolean))].sort();
   const unis = codigosDePreguntas();
@@ -362,7 +385,11 @@ function renderQuestions() {
 function fillQuestions() {
   const t = qFilter.text.trim().toLowerCase();
   const list = DB.questions.filter(q => (qFilter.area === 'all' || q.area === qFilter.area) && (qFilter.dif === 'all' || q.dif === qFilter.dif) && (qFilter.curso === 'all' || q.curso === qFilter.curso) && (qFilter.tema === 'all' || q.tema === qFilter.tema) && (qFilter.uni === 'all' || (q.unis || []).includes(qFilter.uni)) && (!t || q.q.toLowerCase().includes(t)));
-  $('#qRows').innerHTML = list.length ? list.map(q => {
+  const pintadas = list.slice(0, qVisibles);
+  const mas = list.length > pintadas.length
+    ? `<tr><td colspan="7" style="text-align:center;padding:14px"><span class="muted">Mostrando ${pintadas.length} de ${list.length} preguntas</span> <button class="btn sm line" type="button" data-act="moreq">Mostrar más</button></td></tr>`
+    : '';
+  $('#qRows').innerHTML = list.length ? pintadas.map(q => {
     const s = DB.qstats[q.id], sug = suggestDif(s);
     const stat = s && s.n ? `<b class="num">${Math.round(s.ok / s.n * 100)}%</b><small class="muted"> de ${s.n}</small>${sug && sug !== q.dif ? `<small class="suggest">Sugerida: ${DIF_LABEL[sug]}</small>` : ''}` : '<span class="muted">Sin datos</span>';
     const etiquetas = (q.unis || []).length ? q.unis.map(u => `<span class="tag">${esc(u)}</span>`).join(' ') : '<span class="muted">Todas</span>';
@@ -375,7 +402,7 @@ function fillQuestions() {
       <td class="num">${'ABCD'[q.c]}</td>
       <td><div class="row-actions"><button class="btn sm line" type="button" data-act="editq" data-id="${q.id}">Editar</button><button class="link-btn danger" type="button" data-act="delq" data-id="${q.id}">Eliminar</button></div></td>
     </tr>`;
-  }).join('') : emptyRow(7, 'No hay preguntas con esos filtros.');
+  }).join('') + mas : emptyRow(7, 'No hay preguntas con esos filtros.');
 }
 
 /* ---------- Catálogos: universidades, cursos y temas ---------- */
@@ -1192,6 +1219,7 @@ $('#adminBody').addEventListener('click', async e => {
   }
   if (act === 'newq') return openQ();
   if (act === 'editq') return openQ(id);
+  if (act === 'moreq') { qVisibles += 400; return fillQuestions(); }
   if (act === 'importq') return openImport();
   if (act === 'delq') {
     const yes = await ask({title:'¿Eliminar esta pregunta?', text:'También se quitará de los exámenes que la incluyan.', yes:'Eliminar pregunta', no:'Cancelar'});
@@ -1313,12 +1341,12 @@ $('#adminBody').addEventListener('submit', async e => {
 });
 $('#adminBody').addEventListener('input', e => {
   if (e.target.id === 'uSearch') { uQuery = e.target.value; fillUsers(); }
-  if (e.target.id === 'qSearch') { qFilter.text = e.target.value; fillQuestions(); }
-  if (e.target.id === 'qArea') { qFilter.area = e.target.value; fillQuestions(); }
-  if (e.target.id === 'qDif') { qFilter.dif = e.target.value; fillQuestions(); }
-  if (e.target.id === 'qCurso') { qFilter.curso = e.target.value; fillQuestions(); }
-  if (e.target.id === 'qTema') { qFilter.tema = e.target.value; fillQuestions(); }
-  if (e.target.id === 'qUni') { qFilter.uni = e.target.value; fillQuestions(); }
+  if (e.target.id === 'qSearch') { qFilter.text = e.target.value; qVisibles = 200; fillQuestions(); }
+  if (e.target.id === 'qArea') { qFilter.area = e.target.value; qVisibles = 200; fillQuestions(); }
+  if (e.target.id === 'qDif') { qFilter.dif = e.target.value; qVisibles = 200; fillQuestions(); }
+  if (e.target.id === 'qCurso') { qFilter.curso = e.target.value; qVisibles = 200; fillQuestions(); }
+  if (e.target.id === 'qTema') { qFilter.tema = e.target.value; qVisibles = 200; fillQuestions(); }
+  if (e.target.id === 'qUni') { qFilter.uni = e.target.value; qVisibles = 200; fillQuestions(); }
 });
 $('#adminBody').addEventListener('change', e => {
   const t = e.target;

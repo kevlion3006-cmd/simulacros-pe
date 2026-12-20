@@ -10,7 +10,7 @@ import re
 import unicodedata
 
 import psycopg
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel
 
 from ayudas import (
@@ -955,19 +955,32 @@ def estadisticas(_: dict = Depends(admin_actual)):
 # ============================================================
 
 @admin_router.get("/preguntas")
-def listar_preguntas(_: dict = Depends(admin_actual)):
+def listar_preguntas(
+    desde: int = Query(0, ge=0),
+    limite: Optional[int] = Query(None, ge=1, le=2000),
+    _: dict = Depends(admin_actual),
+):
+    """Lista el banco. Con `desde`/`limite` devuelve solo esa ventana; sin
+    parámetros devuelve todo (compatibilidad con quien lo pida entero).
+
+    El panel pide de 500 en 500: una sola petición con todo el banco crece
+    sin límite (2,1 MB a 3878 preguntas) y acabaría superando el timeout."""
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
-            cursor.execute("""
+            sql = """
                 SELECT
                     p.id, p.area, p.dificultad, p.texto, p.sustento,
                     p.curso, p.tema, p.gratis, p.activa, p.clave,
                     qs.n, qs.ok, p.imagen, p.sustento_imagen, p.universidad
                 FROM preguntas p
                 LEFT JOIN qstats qs ON qs.pregunta_id = p.id
-                ORDER BY p.id;
-            """)
+                ORDER BY p.id
+            """
+            if limite is None:
+                cursor.execute(sql + ";")
+            else:
+                cursor.execute(sql + " LIMIT %s OFFSET %s;", (limite, desde))
             filas = cursor.fetchall()
 
             # UNA sola lectura de alternativas para todo el banco. Antes se
