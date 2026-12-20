@@ -18,6 +18,23 @@ services:
     region: virginia
     # Despliegue automático en cada push a la rama enlazada (main).
     autoDeployTrigger: commit
+    # OJO: al tener rootDir, Render NO redespliega cuando cambian archivos
+    # fuera de backend/ (comprobado el 20/12/2026: un push que solo tocaba
+    # js/admin.js no llegó a producción en 24 min; uno que tocaba backend/
+    # salió en 41 s). Este filtro mete el frontend en el disparador sin tocar
+    # rootDir ni los comandos.
+    buildFilter:
+      paths:
+        - backend/**
+        - js/**
+        - img/**
+        - icons/**
+        - mascotas/**
+        - "*.html"
+        - "*.css"
+        - sw.js
+        - manifest.webmanifest
+        - robots.txt
     healthCheckPath: /api
     envVars:
       - key: PYTHON_VERSION

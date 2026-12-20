@@ -1,6 +1,11 @@
 """
 Endpoints del panel de administración.
 Todos requieren token con rol 'admin' (excepto los que se indica).
+
+NOTA DE DESPLIEGUE: en render.yaml el servicio tiene rootDir: backend, así que
+Render solo redespliega cuando cambia algo dentro de backend/. Los cambios de
+frontend (js/, styles.css, index.html) necesitan el buildFilter de render.yaml;
+si se toca solo el frontend y no sale nada a producción, revisar ahí.
 """
 from datetime import date, datetime, timedelta
 from typing import Optional

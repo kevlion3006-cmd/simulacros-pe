@@ -145,7 +145,7 @@ async def arranque(app: FastAPI):
     yield
 
 
-app = FastAPI(title="API de Simulacros PE", lifespan=arranque)
+app = FastAPI(title="API de Simulacros PE", version="2026.12.20", lifespan=arranque)
 
 
 # ============================================================
