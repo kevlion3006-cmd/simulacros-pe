@@ -33,12 +33,14 @@ async function showAdmin(tab) {
   renderAdmin();
 }
 
-// El banco se pide por ventanas de 500, en tandas de 8 en paralelo. Con todas
-// las preguntas en una sola petición la respuesta crece sin límite (2,1 MB a
-// 3878) y acabaría superando el timeout de net(); además el panel no se puede
-// pintar hasta el final. Una tanda de 8 cubre 4000 preguntas: ahora el banco
-// entero llega en una sola vuelta (~1 s) y a 50.000 preguntas en 13 (~10 s).
-const PREG_POR_LOTE = 500, PREG_PARALELOS = 8, PREG_TOPE = 200000;
+// El banco se pide por ventanas de 2000 (el máximo que acepta la API), en
+// tandas de 8 en paralelo: 16.000 preguntas por vuelta. Con todas las
+// preguntas en una sola petición la respuesta crece sin límite (2,1 MB a 3878)
+// y acabaría superando el timeout de net(); además el panel no se puede pintar
+// hasta el final. Medido en producción: el banco actual (3878) llega en una
+// sola vuelta (~3,6 s) y a 50.000 preguntas en 4 (~14 s); con lotes de 500 en
+// serie habrían hecho falta 100 vueltas.
+const PREG_POR_LOTE = 2000, PREG_PARALELOS = 8, PREG_TOPE = 200000;
 async function cargarPreguntasPaginadas() {
   const todas = [];
   for (let desde = 0; todas.length < PREG_TOPE; desde += PREG_PARALELOS * PREG_POR_LOTE) {

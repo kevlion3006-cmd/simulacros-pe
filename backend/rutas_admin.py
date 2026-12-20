@@ -963,8 +963,10 @@ def listar_preguntas(
     """Lista el banco. Con `desde`/`limite` devuelve solo esa ventana; sin
     parámetros devuelve todo (compatibilidad con quien lo pida entero).
 
-    El panel pide de 500 en 500: una sola petición con todo el banco crece
-    sin límite (2,1 MB a 3878 preguntas) y acabaría superando el timeout."""
+    El panel pide ventanas de 2000 en tandas de 8 en paralelo (16.000
+    preguntas por vuelta): una sola petición con todo el banco crece sin
+    límite (2,1 MB a 3878 preguntas) y acabaría superando el timeout. Por eso
+    `limite` está limitado a 2000."""
     conexion = obtener_conexion()
     try:
         with conexion.cursor() as cursor:
