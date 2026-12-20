@@ -1,5 +1,6 @@
 /* =====================================================================
    PANEL ADMIN
+   Última actualización: 2026-12-20 (paginación del banco de preguntas)
    ===================================================================== */
 const ADMIN_TABS = ['resumen', 'pagos', 'usuarios', 'preguntas', 'examenes', 'reportes', 'cupones', 'actividad'];
 let adminTab = 'resumen', payView = 'pending', uQuery = '', repView = 'open';
