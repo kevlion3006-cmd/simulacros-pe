@@ -720,6 +720,9 @@ def obtener_examenes(authorization: Optional[str] = Header(None)):
 # /preguntas/{examen_id} para que no lo capture como parámetro
 # ============================================================
 
+# Se leen las alternativas de todo el banco en una sola consulta (ver
+# rutas_admin.listar_preguntas): con una consulta por pregunta el endpoint
+# tardaba ~80 s y el frontend ya no lo usa.
 @app.get("/preguntas/gratuitas")
 def obtener_preguntas_gratuitas():
     """Preguntas de la prueba gratis (no requiere plan)."""
