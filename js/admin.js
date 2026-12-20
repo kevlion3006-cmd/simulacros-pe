@@ -33,21 +33,26 @@ async function showAdmin(tab) {
   renderAdmin();
 }
 
-// El banco se pide por ventanas de 500. Con todas las preguntas en una sola
-// petición la respuesta crece sin límite (2,1 MB a 3878) y acabaría superando
-// el timeout de net(); además el panel no se puede pintar hasta el final.
-const PREG_POR_LOTE = 500;
+// El banco se pide por ventanas de 500, en tandas de 8 en paralelo. Con todas
+// las preguntas en una sola petición la respuesta crece sin límite (2,1 MB a
+// 3878) y acabaría superando el timeout de net(); además el panel no se puede
+// pintar hasta el final. Una tanda de 8 cubre 4000 preguntas: ahora el banco
+// entero llega en una sola vuelta (~1 s) y a 50.000 preguntas en 13 (~10 s).
+const PREG_POR_LOTE = 500, PREG_PARALELOS = 8, PREG_TOPE = 200000;
 async function cargarPreguntasPaginadas() {
   const todas = [];
-  for (let desde = 0; ; desde += PREG_POR_LOTE) {
-    const lote = await apiAdmin(`/preguntas?desde=${desde}&limite=${PREG_POR_LOTE}`,
-                                'GET', undefined, 15000);
-    if (!Array.isArray(lote)) throw new Error('Respuesta inesperada del servidor');
-    todas.push(...lote);
-    // Corta si el lote viene corto (fin del banco) o si el servidor ignora la
-    // paginación y devuelve todo: en ese caso ya lo tenemos completo.
-    if (lote.length !== PREG_POR_LOTE) break;
-    if (todas.length > 200000) break;
+  for (let desde = 0; todas.length < PREG_TOPE; desde += PREG_PARALELOS * PREG_POR_LOTE) {
+    const lotes = await Promise.all(Array.from({length: PREG_PARALELOS}, (_, k) =>
+      apiAdmin(`/preguntas?desde=${desde + k * PREG_POR_LOTE}&limite=${PREG_POR_LOTE}`,
+               'GET', undefined, 20000)));
+    if (lotes.some(l => !Array.isArray(l))) throw new Error('Respuesta inesperada del servidor');
+    // El servidor devolvió todo de golpe: no está paginando (versión vieja) o
+    // el banco entero cabe en una página. En cualquier caso ya lo tenemos.
+    if (lotes[0].length > PREG_POR_LOTE) return lotes[0];
+    todas.push(...lotes.flat());
+    // Si alguna página venga corta, el resto está vacío: el banco está ordenado
+    // por id, así que ahí termina.
+    if (lotes.some(l => l.length < PREG_POR_LOTE)) break;
   }
   return todas;
 }
